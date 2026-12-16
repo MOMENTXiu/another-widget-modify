@@ -120,14 +120,15 @@ jobs:
           echo no | "$AVDMANAGER" create avd -n reference -k "$image"
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -list-avds
-          "$ANDROID_HOME/emulator/emulator" @reference -port 5554 -no-audio -no-window -no-snapshot -gpu swiftshader -timezone Etc/UTC -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" @reference -port 5554 -no-audio -no-window -no-snapshot -gpu swiftshader -timezone Etc/UTC -no-boot-anim -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
           ready=false
           for ((attempt=0; attempt<120; attempt++)); do
             if [[ "$(adb devices)" =~ ^${ANDROID_SERIAL}[[:space:]]+device$ ]]; then
               ready=true
               break
             fi
-            if ! pgrep -f "$ANDROID_HOME/emulator/emulator" > /dev/null; then
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
               cat "$RUNNER_TEMP/emulator.log"
               exit 1
             fi
