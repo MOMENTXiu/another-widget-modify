@@ -61,9 +61,16 @@ version** instead of replacing it.
   providers-android only exist there).
 - All new strings are translated in the 12 languages the project ships.
 
+### 5. Home screen sizing
+
+Choose **Another Widget 4×1** or **Another Widget 5×1** in the widget picker. Both use
+the same settings. Existing widgets keep their original binding. To fill a five-column
+row, add the 5×1 entry directly. Launchers that size widgets in dp use 250dp and
+340dp respectively, so the exact number of cells can vary by launcher and grid.
+
 ## Building
 
-JDK 11 (Gradle 6.7.1 does not run on 21) and an Android SDK with platform 30 and build-tools 30.0.2.
+JDK 11 (Gradle 6.7.1 does not run on 21) and an Android SDK with platform 31 and build-tools 30.0.2.
 
 Three local files are gitignored and must be provided:
 

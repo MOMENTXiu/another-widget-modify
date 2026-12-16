@@ -3,6 +3,8 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialKeyguardLayout="@layout/the_widget"
     android:initialLayout="@layout/the_widget"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
     android:minHeight="30dp"
     android:minWidth="250dp"
     android:configure="com.tommasoberlose.anotherwidget.ui.activities.MainActivity"

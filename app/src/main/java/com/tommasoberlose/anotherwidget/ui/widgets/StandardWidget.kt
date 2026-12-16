@@ -57,11 +57,11 @@ class StandardWidget(val context: Context) {
                 "setImageAlpha",
                 ColorHelper.getBackgroundAlpha(context.isDarkTheme())
             )
-            val refreshIntent = PendingIntent.getActivity(
+            val refreshIntent = PendingIntent.getBroadcast(
                 context,
                 appWidgetId,
-                IntentHelper.getWidgetUpdateIntent(context),
-                PendingIntent.FLAG_UPDATE_CURRENT
+                IntentHelper.getWidgetUpdateIntent(context, intArrayOf(appWidgetId)),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_shape_background, refreshIntent)
         } catch (ex: Exception) {

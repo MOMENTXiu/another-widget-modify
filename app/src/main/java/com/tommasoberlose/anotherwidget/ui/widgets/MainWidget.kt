@@ -20,7 +20,9 @@ import java.lang.Exception
 import kotlin.math.min
 
 
-class MainWidget : AppWidgetProvider() {
+class WideWidget : MainWidget()
+
+open class MainWidget : AppWidgetProvider() {
 
     /** Flow id carried by the update broadcast, read in [onReceive] and consumed in [onUpdate]. */
     private var broadcastFlowId: String? = null
@@ -62,7 +64,7 @@ class MainWidget : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        if (getWidgetCount(context) == 0) {
+        if (getWidgetIds(context).isEmpty()) {
             UpdatesReceiver.removeUpdates(context)
             WeatherReceiver.removeUpdates(context)
             LocationChangeReceiver.removeUpdates(context)
@@ -72,18 +74,19 @@ class MainWidget : AppWidgetProvider() {
     companion object {
 
         fun updateWidget(context: Context, reason: String = "unspecified", flowId: String = DebugLog.newFlowId()) {
-            val widgets = getWidgetCount(context)
-            DebugLogger.d("WidgetProvider", "update requested reason=$reason widgets=$widgets flow=$flowId")
-            if (widgets == 0) {
+            val ids = getWidgetIds(context)
+            DebugLogger.d("WidgetProvider", "update requested reason=$reason widgets=${ids.size} flow=$flowId")
+            if (ids.isEmpty()) {
                 DebugLogger.w("WidgetProvider", "no widget is bound, the update will render nothing reason=$reason")
+                return
             }
-            context.sendBroadcast(IntentHelper.getWidgetUpdateIntent(context, flowId))
+            context.sendBroadcast(IntentHelper.getWidgetUpdateIntent(context, ids, flowId))
         }
 
-        fun getWidgetCount(context: Context): Int {
+        private fun getWidgetIds(context: Context): IntArray {
             val widgetManager = AppWidgetManager.getInstance(context)
-            val widgetComponent = ComponentName(context, MainWidget::class.java)
-            return widgetManager.getAppWidgetIds(widgetComponent).size
+            return widgetManager.getAppWidgetIds(ComponentName(context, MainWidget::class.java)) +
+                widgetManager.getAppWidgetIds(ComponentName(context, WideWidget::class.java))
         }
 
         internal fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager,

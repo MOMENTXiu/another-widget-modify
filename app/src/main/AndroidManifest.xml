@@ -44,7 +44,10 @@
         <activity android:name=".ui.activities.tabs.MediaInfoFormatActivity" android:launchMode="singleInstance" android:screenOrientation="portrait" />
         <activity android:name=".ui.activities.tabs.TimeZoneSelectorActivity" android:launchMode="singleInstance" android:screenOrientation="portrait" />
 
-        <receiver android:name=".ui.widgets.MainWidget">
+        <receiver
+            android:name=".ui.widgets.MainWidget"
+            android:label="@string/widget_name_4x1"
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -52,6 +55,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/the_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ui.widgets.WideWidget"
+            android:label="@string/widget_name_5x1"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/wide_widget_info" />
         </receiver>
         <receiver
             android:name=".receivers.NewCalendarEventReceiver"

@@ -30,10 +30,8 @@ object IntentHelper {
     /** Correlates an update request with the broadcast it produces, for the debug log only. */
     const val FLOW_ID_EXTRA = "debug_flow_id"
 
-    fun getWidgetUpdateIntent(context: Context, flowId: String? = null): Intent {
-        val widgetManager = AppWidgetManager.getInstance(context)
-        val widgetComponent = ComponentName(context, MainWidget::class.java)
-        val widgetIds = widgetManager.getAppWidgetIds(widgetComponent)
+    // Both sizes use MainWidget's renderer, which updates each instance by its widget ID.
+    fun getWidgetUpdateIntent(context: Context, widgetIds: IntArray, flowId: String? = null): Intent {
         return Intent(context, MainWidget::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
             action = AppWidgetManager.ACTION_APPWIDGET_UPDATE

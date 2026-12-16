@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialKeyguardLayout="@layout/the_widget"
+    android:initialLayout="@layout/the_widget"
+    android:targetCellWidth="5"
+    android:targetCellHeight="1"
+    android:minHeight="30dp"
+    android:minWidth="340dp"
+    android:configure="com.tommasoberlose.anotherwidget.ui.activities.MainActivity"
+    android:minResizeHeight="30dp"
+    android:minResizeWidth="340dp"
+    android:previewImage="@drawable/widget_preview"
+    android:resizeMode="vertical"
+    android:updatePeriodMillis="86400000"
+    android:widgetCategory="home_screen" />
