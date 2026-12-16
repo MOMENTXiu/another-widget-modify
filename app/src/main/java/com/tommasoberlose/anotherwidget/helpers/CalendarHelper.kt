@@ -55,7 +55,7 @@ object CalendarHelper {
     }
 
     fun removeEventUpdatesAndroidN(context: Context) {
-        EventListenerJob.remove(context)
+        UpdateCalendarService.clearCacheOnDisableOrRevocation(context)
     }
 
     fun List<Event>.applyFilters() : List<Event> {

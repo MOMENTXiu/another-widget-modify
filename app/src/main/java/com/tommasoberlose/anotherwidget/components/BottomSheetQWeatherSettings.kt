@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.tommasoberlose.anotherwidget.AWApplication
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.databinding.QweatherSettingsLayoutBinding
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
@@ -48,9 +50,13 @@ class BottomSheetQWeatherSettings(context: Context, callback: () -> Unit) : Bott
             DebugLogger.d("QWeatherSettings",
                 "credentials saved host=${binding.apiHost.editText?.text.toString().trim()} " +
                     "androidRestriction=${binding.androidRestrictionSwitch.isChecked} keyProvided=${binding.apiKey.editText?.text.toString().trim().isNotEmpty()}")
-            Preferences.weatherProviderApiQWeather = binding.apiKey.editText?.text.toString().trim()
-            Preferences.weatherProviderQWeatherHost = binding.apiHost.editText?.text.toString().trim()
-            Preferences.weatherProviderQWeatherAndroidRestriction = binding.androidRestrictionSwitch.isChecked
+            val commit: () -> Unit = {
+                Preferences.weatherProviderApiQWeather = binding.apiKey.editText?.text.toString().trim()
+                Preferences.weatherProviderQWeatherHost = binding.apiHost.editText?.text.toString().trim()
+                Preferences.weatherProviderQWeatherAndroidRestriction = binding.androidRestrictionSwitch.isChecked
+                SettingsRepository.bumpGeneration()
+            }
+            AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commit) ?: commit()
 
             callback.invoke()
             dismiss()

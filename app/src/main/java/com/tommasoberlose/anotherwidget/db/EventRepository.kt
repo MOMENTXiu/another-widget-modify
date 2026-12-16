@@ -17,30 +17,39 @@ class EventRepository(val context: Context) {
     }
 
     /**
-     * Atomically replaces all cached events and preserves a still-valid user-selected occurrence
-     * inside a single Room `@Transaction`, updating legacy `Preferences.nextEventId` only after
-     * the transaction commits (B06).
+     * Atomically reads the current selection, replaces all cached events, and preserves a
+     * still-valid user-selected occurrence inside a single Room transaction, updating legacy
+     * `Preferences.nextEventId` only after the transaction commits (B06).
      */
     fun syncEventsPreservingSelection(sortedEvents: List<Event>, filteredEvents: List<Event>) {
-        val currentState = dao.getSyncState()
-        val resolved = EventSelectionEngine.resolveNextEvent(
-            filteredEvents = filteredEvents,
-            hasSynced = true,
-            cursor = currentState.toCursor(),
-            legacyNextEventId = Preferences.nextEventId
-        )
-        val selected = resolved.event
-        if (selected == null) {
-            dao.clearAllSynced()
+        val db = EventDatabase.getInstance(context)
+        var selectedEvent: Event? = null
+        db.runInTransaction {
+            val currentState = dao.getSyncState()
+            val resolved = EventSelectionEngine.resolveNextEvent(
+                filteredEvents = filteredEvents,
+                hasSynced = true,
+                cursor = currentState.toCursor(),
+                legacyNextEventId = Preferences.nextEventId
+            )
+            val selected = resolved.event
+            selectedEvent = selected
+            if (selected == null) {
+                dao.clearAllSynced()
+            } else {
+                dao.replaceAllWithSelection(
+                    events = sortedEvents.map(EventEntity::fromModel),
+                    selectedInstanceId = selected.id,
+                    selectedStartDate = selected.startDate,
+                    selectedEventId = selected.eventID
+                )
+            }
+        }
+        val committedSelection = selectedEvent
+        if (committedSelection == null) {
             resetNextEventData()
         } else {
-            dao.replaceAllWithSelection(
-                events = sortedEvents.map(EventEntity::fromModel),
-                selectedInstanceId = selected.id,
-                selectedStartDate = selected.startDate,
-                selectedEventId = selected.eventID
-            )
-            Preferences.nextEventId = selected.eventID
+            Preferences.nextEventId = committedSelection.eventID
         }
     }
 
@@ -92,7 +101,8 @@ class EventRepository(val context: Context) {
 
     fun getEventByOccurrence(instanceId: Long, startDate: Long, fallbackEventId: Long): Event? {
         if (instanceId >= 0L && startDate > 0L) {
-            dao.findByOccurrence(instanceId, startDate)?.let { return it.toModel() }
+            // B08: when occurrence identity is supplied, never fall back to first matching eventID.
+            return dao.findByOccurrence(instanceId, startDate)?.toModel()
         }
         return if (fallbackEventId >= 0L) getEventByEventId(fallbackEventId) else null
     }

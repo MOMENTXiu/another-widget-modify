@@ -6,7 +6,9 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Bundle
 import android.util.Log
+import com.tommasoberlose.anotherwidget.AWApplication
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
@@ -58,13 +60,17 @@ class CustomLocationActivity : AppCompatActivity() {
                 injector.text(R.id.text, item.getAddressLine(0) ?: "")
                 injector.clicked(R.id.item) {
                     DebugLogger.d("LocationSettings", "manual location selected lat=${item.latitude} lon=${item.longitude}")
-                    Preferences.bulk {
-                        customLocationLat = item.latitude.toString()
-                        customLocationLon = item.longitude.toString()
-                        customLocationAdd = item.getAddressLine(0) ?: ""
-                        setResult(Activity.RESULT_OK)
-                        finish()
+                    val commitManual: () -> Unit = {
+                        Preferences.bulk {
+                            customLocationLat = item.latitude.toString()
+                            customLocationLon = item.longitude.toString()
+                            customLocationAdd = item.getAddressLine(0) ?: ""
+                        }
+                        SettingsRepository.bumpGeneration()
                     }
+                    AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commitManual) ?: commitManual()
+                    setResult(Activity.RESULT_OK)
+                    finish()
                 }
             }
             .attachTo(binding.listView)
@@ -127,11 +133,15 @@ class CustomLocationActivity : AppCompatActivity() {
                     report?.let {
                         if (report.areAllPermissionsGranted()){
                             DebugLogger.d("LocationSettings", "gps location selected")
-                    Preferences.bulk {
-                                remove(Preferences::customLocationLat)
-                                remove(Preferences::customLocationLon)
-                                remove(Preferences::customLocationAdd)
+                            val commitGps: () -> Unit = {
+                                Preferences.bulk {
+                                    remove(Preferences::customLocationLat)
+                                    remove(Preferences::customLocationLon)
+                                    remove(Preferences::customLocationAdd)
+                                }
+                                SettingsRepository.bumpGeneration()
                             }
+                            AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commitGps) ?: commitGps()
                             setResult(Activity.RESULT_OK)
                             finish()
                         }

@@ -110,11 +110,14 @@ class NotificationListener : NotificationListenerService() {
         fun currentNotificationGeneration(): Long = activeNotificationGeneration.get()
 
         /**
-         * Returns true only when [intentGeneration] matches the currently active notification
-         * generation (or when `< 0` for legacy callers), preventing an already-delivered old
-         * timeout from clearing a newer notification (I15).
+         * Returns true when [intentGeneration] matches the active notification generation, when
+         * `< 0` (legacy callers), or when `current == 0L` (process restarted before timeout fired),
+         * so valid pending timeouts are not dropped across process death while stale timeouts in
+         * the same process cannot clear a newer notification (I15).
          */
-        fun shouldClearForGeneration(intentGeneration: Long): Boolean =
-            intentGeneration < 0L || intentGeneration == activeNotificationGeneration.get()
+        fun shouldClearForGeneration(intentGeneration: Long): Boolean {
+            val current = activeNotificationGeneration.get()
+            return intentGeneration < 0L || current == 0L || intentGeneration == current
+        }
     }
 }

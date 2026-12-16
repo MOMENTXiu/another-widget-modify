@@ -1,6 +1,7 @@
 package com.tommasoberlose.anotherwidget.helpers
 
 import android.content.Context
+import com.tommasoberlose.anotherwidget.AWApplication
 import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
 import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
@@ -60,21 +61,31 @@ object LocationHelper {
         source: String = "unknown",
         flowId: String = ""
     ): Boolean {
-        synchronized(writeLock) {
+        val writeAction: () -> Boolean = {
             if (LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd) ||
                 WeatherRefreshController.currentGeneration(context) != capturedGeneration
             ) {
                 DebugLogger.d("LocationCache", "discard auto write reason=config_changed_or_manual flow=$flowId")
-                return false
+                false
+            } else {
+                Preferences.customLocationLat = latitude.toString()
+                Preferences.customLocationLon = longitude.toString()
+                Preferences.lastLocationTimestamp = if (fixTime > 0) fixTime else System.currentTimeMillis()
+                true
             }
-            Preferences.customLocationLat = latitude.toString()
-            Preferences.customLocationLon = longitude.toString()
-            Preferences.lastLocationTimestamp = if (fixTime > 0) fixTime else System.currentTimeMillis()
         }
-        DebugLogger.d("LocationCache",
-            "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
-                if (flowId.isEmpty()) "" else " flow=$flowId")
-        return true
+        val settingsRepo = AWApplication.containerOrNull?.settingsRepository
+        val saved = if (settingsRepo != null) {
+            settingsRepo.runWriteLocked(writeAction)
+        } else {
+            synchronized(writeLock) { writeAction() }
+        }
+        if (saved) {
+            DebugLogger.d("LocationCache",
+                "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
+                    if (flowId.isEmpty()) "" else " flow=$flowId")
+        }
+        return saved
     }
 
     /** Invalidates any in-flight weather refresh when location configuration changes. */

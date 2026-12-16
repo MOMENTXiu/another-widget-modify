@@ -3,6 +3,8 @@ package com.tommasoberlose.anotherwidget.core.state
 import com.chibatching.kotpref.bulk
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
+import com.tommasoberlose.anotherwidget.utils.isMetric
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -36,7 +38,7 @@ data class SettingsSnapshot(
     val dateFormat: String = "",
     val isDateCapitalize: Boolean = true,
     val isDateUppercase: Boolean = false,
-    val weatherTempUnit: String = "C",
+    val weatherTempUnit: String = if (Locale.getDefault().isMetric()) "C" else "F",
     val weatherRefreshPeriod: Int = 1,
     val weatherProviderQWeatherHost: String = "",
     val weatherProviderQWeatherAndroidRestriction: Boolean = false,

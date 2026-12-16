@@ -241,14 +241,16 @@ class UpdateCalendarService : Service() {
             val sortedEvents = eventList.sortEvents()
             val filteredEventList = sortedEvents.applyFilters()
 
-            // B05 + B06: Re-check generation, cancellation, toggle, and permission under syncLock
-            // before committing atomically to Room while preserving a still-valid cursor.
+            // B05 + B06 + B09: Re-check generation, cancellation, toggle, and permission under syncLock.
+            // If disabled or permission was revoked mid-query, explicitly clear cached events & cursor.
+            var needsRevocationClear = false
             val committed = synchronized(syncLock) {
-                if (isCancelled() ||
+                if (!Preferences.showEvents || !appContext.checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
+                    needsRevocationClear = true
+                    false
+                } else if (isCancelled() ||
                     Thread.currentThread().isInterrupted ||
-                    syncGeneration.get() != capturedGeneration ||
-                    !Preferences.showEvents ||
-                    !appContext.checkGrantedPermission(Manifest.permission.READ_CALENDAR)
+                    syncGeneration.get() != capturedGeneration
                 ) {
                     false
                 } else {
@@ -262,6 +264,10 @@ class UpdateCalendarService : Service() {
                 }
             }
 
+            if (needsRevocationClear) {
+                clearCacheOnDisableOrRevocation(appContext)
+                return
+            }
             if (!committed) return
 
             UpdatesReceiver.setUpdates(appContext)

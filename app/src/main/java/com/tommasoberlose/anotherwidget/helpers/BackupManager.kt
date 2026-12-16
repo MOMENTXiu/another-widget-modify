@@ -273,29 +273,38 @@ object BackupManager {
     }
 
     /** Applies a validated backup and rebuilds everything that depends on the configuration. */
-    fun restore(context: Context, backup: ValidatedBackup): Boolean = try {
-        setRestorePendingReconcile(context, true)
-
-        val repo = AWApplication.containerOrNull?.settingsRepository
-        if (repo != null) {
-            repo.runWriteLocked {
-                backup.apply()
+    fun restore(context: Context, backup: ValidatedBackup): Boolean {
+        return try {
+            if (!setRestorePendingReconcile(context, true)) {
+                DebugLogger.w("BackupManager", "backup restore aborted: failed to persist reconcile marker")
+                return false
             }
-        } else {
-            backup.apply()
+
+            val repo = AWApplication.containerOrNull?.settingsRepository
+            val commitBlock: () -> Unit = {
+                backup.apply()
+                com.tommasoberlose.anotherwidget.core.state.SettingsRepository.bumpGeneration()
+            }
+            if (repo != null) {
+                repo.runWriteLocked(commitBlock)
+            } else {
+                commitBlock()
+            }
+
+            reconcileAfterRestore(context, bumpGeneration = false)
+            if (!setRestorePendingReconcile(context, false)) {
+                DebugLogger.w("BackupManager", "backup restore warning: failed to clear reconcile marker")
+            }
+
+            DebugLogger.d(
+                "BackupManager",
+                "backup restored: ${backup.restoredNames.size} settings applied, ${backup.skippedNames.size} skipped"
+            )
+            true
+        } catch (ex: Exception) {
+            DebugLogger.w("BackupManager", "backup restore failed: ${ex.javaClass.simpleName}")
+            false
         }
-
-        reconcileAfterRestore(context)
-        setRestorePendingReconcile(context, false)
-
-        DebugLogger.d(
-            "BackupManager",
-            "backup restored: ${backup.restoredNames.size} settings applied, ${backup.skippedNames.size} skipped"
-        )
-        true
-    } catch (ex: Exception) {
-        DebugLogger.w("BackupManager", "backup restore failed: ${ex.javaClass.simpleName}")
-        false
     }
 
     /**
@@ -308,8 +317,11 @@ object BackupManager {
             return false
         }
         return try {
-            reconcileAfterRestore(context)
-            setRestorePendingReconcile(context, false)
+            reconcileAfterRestore(context, bumpGeneration = true)
+            if (!setRestorePendingReconcile(context, false)) {
+                DebugLogger.w("BackupManager", "pending restore reconciliation warning: failed to clear marker")
+                return false
+            }
             DebugLogger.d("BackupManager", "completed pending restore reconciliation on cold start")
             true
         } catch (ex: Exception) {
@@ -318,9 +330,19 @@ object BackupManager {
         }
     }
 
-    private fun reconcileAfterRestore(context: Context) {
-        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.bumpGeneration()
-        AWApplication.containerOrNull?.settingsRepository?.refreshSnapshot()
+    private fun reconcileAfterRestore(context: Context, bumpGeneration: Boolean) {
+        if (bumpGeneration) {
+            val repo = AWApplication.containerOrNull?.settingsRepository
+            if (repo != null) {
+                repo.runWriteLocked {
+                    com.tommasoberlose.anotherwidget.core.state.SettingsRepository.bumpGeneration()
+                }
+            } else {
+                com.tommasoberlose.anotherwidget.core.state.SettingsRepository.bumpGeneration()
+            }
+        } else {
+            AWApplication.containerOrNull?.settingsRepository?.refreshSnapshot()
+        }
 
         // The schedules and the widget follow the restored configuration.
         WeatherReceiver.setUpdates(context)
@@ -329,8 +351,8 @@ object BackupManager {
         EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
     }
 
-    private fun setRestorePendingReconcile(context: Context, pending: Boolean) {
-        context.applicationContext
+    private fun setRestorePendingReconcile(context: Context, pending: Boolean): Boolean {
+        return context.applicationContext
             .getSharedPreferences(RESTORE_STATE_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_RESTORE_PENDING_RECONCILE, pending)

@@ -52,10 +52,12 @@ class WeatherNetworkApi(val context: Context) {
      */
     suspend fun updateWeather(flowId: String = DebugLog.newFlowId(), reason: String = "weather_ttl") {
         Kotpref.init(context)
+        var activeGeneration = WeatherRefreshController.currentGeneration(context)
 
         try {
             refreshMutex.withLock {
                 val capturedGeneration = WeatherRefreshController.currentGeneration(context)
+                activeGeneration = capturedGeneration
                 val showWeather = Preferences.showWeather
                 val rawLat = Preferences.customLocationLat
                 val rawLon = Preferences.customLocationLon
@@ -139,7 +141,10 @@ class WeatherNetworkApi(val context: Context) {
                     return
                 }
 
-                val usableForecast = forecast?.takeIf { WeatherCache.isSamePlace(it, latitude, longitude) }
+                val usableForecast = forecast?.takeIf { cached ->
+                    WeatherCache.isSamePlace(cached, latitude, longitude) &&
+                        (refreshedOverNetwork || WeatherCache.isFresh(cached))
+                }
                 val hour = usableForecast?.let { WeatherCache.selectHour(it) }
 
                 if (hour != null) {
@@ -177,8 +182,10 @@ class WeatherNetworkApi(val context: Context) {
         } catch (ex: Exception) {
             // A malformed response or an unreachable API host must never take the app down.
             DebugLogger.e("WeatherRepository", "weather flow failed reason=exception flow=$flowId", ex)
-            Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_generic)
-            Preferences.weatherProviderLocationError = ""
+            if (WeatherRefreshController.currentGeneration(context) == activeGeneration) {
+                Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_generic)
+                Preferences.weatherProviderLocationError = ""
+            }
         } finally {
             EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
         }
