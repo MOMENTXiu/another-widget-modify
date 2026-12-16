@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -125,12 +126,26 @@ fun AppearanceScreen(
     ) { innerPadding ->
         val previewBadge = stringResource(R.string.compose_preview_badge, "4×1")
         val previewContentDesc = stringResource(R.string.compose_preview_content_desc)
-        val settingsList: @Composable (Modifier) -> Unit = { listModifier ->
+        val settingsList: @Composable (Modifier, Boolean) -> Unit = { listModifier, includeInlinePreview ->
             LazyColumn(
                 modifier = listModifier,
                 contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
                 verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
             ) {
+                if (includeInlinePreview) {
+                    item(key = "inline_appearance_preview") {
+                        WidgetPreviewCard(
+                            badgeText = previewBadge,
+                            previewContentDescription = previewContentDesc,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            RealWidgetPreview(
+                                settings = settings,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
             item {
                 SettingsGroupCard(title = stringResource(R.string.compose_appearance_group_layout)) {
                     SegmentedChoiceRow(
@@ -338,15 +353,16 @@ fun AppearanceScreen(
                             )
                         }
                     }
-                    settingsList(Modifier.weight(0.58f).fillMaxHeight())
+                    settingsList(Modifier.weight(0.58f).fillMaxHeight(), false)
                 }
-            } else {
+            } else if (maxHeight >= 560.dp) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     WidgetPreviewCard(
                         badgeText = previewBadge,
                         previewContentDescription = previewContentDesc,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(max = 200.dp)
                             .padding(
                                 start = AnotherWidgetTokens.HorizontalPadding,
                                 end = AnotherWidgetTokens.HorizontalPadding,
@@ -359,8 +375,10 @@ fun AppearanceScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    settingsList(Modifier.weight(1f).fillMaxWidth())
+                    settingsList(Modifier.weight(1f).fillMaxWidth(), false)
                 }
+            } else {
+                settingsList(Modifier.fillMaxSize(), true)
             }
         }
     }
