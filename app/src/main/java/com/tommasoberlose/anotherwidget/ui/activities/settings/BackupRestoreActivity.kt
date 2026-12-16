@@ -87,7 +87,7 @@ class BackupRestoreActivity : AppCompatActivity() {
 
             is BackupManager.ParseResult.Ok -> {
                 // Validation happens before anything is written, so a bad file cannot half-apply.
-                val backup = BackupManager.validate(parsed.document)
+                val backup = BackupManager.validateModern(parsed.document)
 
                 AlertDialog.Builder(this)
                     .setTitle(R.string.backup_restore_confirm_title)

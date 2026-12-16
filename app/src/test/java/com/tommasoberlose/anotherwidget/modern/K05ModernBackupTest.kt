@@ -75,4 +75,41 @@ class K05ModernBackupTest {
         assertFalse("customFont" in plan.restoredNames)
         assertTrue("customFont" in plan.skippedNames)
     }
+
+    @Test
+    fun parseRejectsNonIntegerAndMalformedVersionValuesWithoutThrowing() {
+        listOf(
+            """{"format":"another-widget-backup","version":1.5,"preferences":{"showClock":true}}""",
+            """{"format":"another-widget-backup","version":4294967297,"preferences":{"showClock":true}}""",
+            """{"format":"another-widget-backup","version":true,"preferences":{"showClock":true}}""",
+            """{"format":"another-widget-backup","version":"bad","preferences":{"showClock":true}}"""
+        ).forEach { json ->
+            val result = BackupManager.parse(json)
+            assertTrue("Expected Error for $json, got $result", result is BackupManager.ParseResult.Error)
+            assertEquals(BackupManager.Failure.NOT_A_BACKUP, (result as BackupManager.ParseResult.Error).reason)
+        }
+    }
+
+    @Test
+    fun endToEndModernExportParseValidateRoundTrip() {
+        val json = BackupManager.buildDocument(
+            preferences = mapOf(
+                "clockTextSize" to 16.0,
+                "customFont" to 0.0,
+                "showWeather" to true,
+                "weatherProviderQWeatherHost" to "example.qweatherapi.com"
+            ),
+            now = 1759556400000L,
+            appVersion = "2.3.4-hikamod.1"
+        )
+        val parsed = BackupManager.parse(json)
+        assertTrue(parsed is BackupManager.ParseResult.Ok)
+        val document = (parsed as BackupManager.ParseResult.Ok).document
+
+        val plan = BackupManager.validateModern(document, hasDownloadedFontFile = { false })
+        assertTrue("clockTextSize" in plan.restoredNames)
+        assertTrue("customFont" in plan.restoredNames)
+        assertTrue("showWeather" in plan.restoredNames)
+        assertTrue("weatherProviderQWeatherHost" in plan.restoredNames)
+    }
 }

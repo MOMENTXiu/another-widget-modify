@@ -3,13 +3,14 @@ package com.tommasoberlose.anotherwidget.core.state
 import com.chibatching.kotpref.bulk
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -24,14 +25,14 @@ data class SettingsSnapshot(
     val showClock: Boolean = false,
     val showEvents: Boolean = false,
     val showWeather: Boolean = false,
-    val widgetAlign: Int = 0,
+    val widgetAlign: Int = Constants.WidgetAlign.CENTER.rawValue,
     val textMainSize: Float = 26f,
     val textSecondSize: Float = 18f,
     val clockTextSize: Float = 90f,
     val customFont: Int = Constants.CUSTOM_FONT_GOOGLE_SANS,
     val customFontName: String = "",
     val customFontFile: String = "",
-    val customFontVariant: String = "",
+    val customFontVariant: String = "regular",
     val dateFormat: String = "",
     val isDateCapitalize: Boolean = true,
     val isDateUppercase: Boolean = false,
@@ -45,12 +46,12 @@ data class SettingsSnapshot(
     val customLocationLon: String = "",
     val enabledGlanceProviderOrder: String = "",
     val showEventsAsGlanceProvider: Boolean = false,
-    val showNextAlarm: Boolean = true,
-    val showBatteryCharging: Boolean = true,
+    val showNextAlarm: Boolean = false,
+    val showBatteryCharging: Boolean = false,
     val showDailySteps: Boolean = false,
     val showGreetings: Boolean = false,
-    val showNotifications: Boolean = true,
-    val showMusic: Boolean = true,
+    val showNotifications: Boolean = false,
+    val showMusic: Boolean = false,
     val customNotes: String = "",
     val debugMode: Boolean = false
 ) {
@@ -159,34 +160,42 @@ class KotprefSettingsStore : SettingsStore {
 /**
  * Single source of truth for application settings (S02).
  *
- * All writes are serialized through [writeMutex] and executed on [ioDispatcher] (main-safe),
- * emitting updated immutable [SettingsSnapshot] values via [settings].
+ * All writes and snapshot refreshes are serialized through [writeLock] so suspend writers and
+ * synchronous restore transactions cannot interleave. [weatherConfigGeneration] delegates to a
+ * single process-wide [AtomicLong] shared with weather/location controllers (B01).
  */
 class SettingsRepository(
     private val store: SettingsStore = KotprefSettingsStore(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
-    private val writeMutex = Mutex()
+    private val writeLock = ReentrantLock()
     private val _settings = MutableStateFlow(store.readSnapshot())
     val settings: StateFlow<SettingsSnapshot> = _settings.asStateFlow()
 
-    private val _weatherConfigGeneration = MutableStateFlow(0L)
-    val weatherConfigGeneration: StateFlow<Long> = _weatherConfigGeneration.asStateFlow()
+    val weatherConfigGeneration: StateFlow<Long> = generationFlow
 
-    fun currentWeatherConfigGeneration(): Long = _weatherConfigGeneration.value
+    fun currentWeatherConfigGeneration(): Long = currentGeneration()
 
-    fun incrementWeatherConfigGeneration(): Long {
-        val next = _weatherConfigGeneration.value + 1L
-        _weatherConfigGeneration.value = next
-        return next
-    }
+    fun incrementWeatherConfigGeneration(): Long = bumpGeneration()
 
     fun refreshSnapshot() {
+        writeLock.withLock {
+            _settings.value = store.readSnapshot()
+        }
+    }
+
+    /**
+     * Executes a synchronous write block under the same lock used by suspend writers
+     * (used by crash-recoverable backup restore).
+     */
+    fun <T> runWriteLocked(block: () -> T): T = writeLock.withLock {
+        val result = block()
         _settings.value = store.readSnapshot()
+        result
     }
 
     suspend fun update(block: () -> Unit) = withContext(ioDispatcher) {
-        writeMutex.withLock {
+        writeLock.withLock {
             store.runTransaction(block)
             _settings.value = store.readSnapshot()
         }
@@ -197,42 +206,61 @@ class SettingsRepository(
         apiKey: String,
         androidRestriction: Boolean
     ): Long = withContext(ioDispatcher) {
-        writeMutex.withLock {
+        writeLock.withLock {
             store.setQWeatherCredentials(host.trim(), apiKey.trim(), androidRestriction)
             _settings.value = store.readSnapshot()
-            incrementWeatherConfigGeneration()
+            bumpGeneration()
         }
     }
 
     suspend fun setManualLocation(address: String, lat: String, lon: String): Long =
         withContext(ioDispatcher) {
-            writeMutex.withLock {
+            writeLock.withLock {
                 store.setManualLocation(address.trim(), lat.trim(), lon.trim())
                 _settings.value = store.readSnapshot()
-                incrementWeatherConfigGeneration()
+                bumpGeneration()
             }
         }
 
     suspend fun clearManualLocation(): Long = withContext(ioDispatcher) {
-        writeMutex.withLock {
+        writeLock.withLock {
             store.clearManualLocation()
             _settings.value = store.readSnapshot()
-            incrementWeatherConfigGeneration()
+            bumpGeneration()
         }
     }
 
     suspend fun saveGlanceProviderOrder(providers: List<Constants.GlanceProviderId>) =
         withContext(ioDispatcher) {
-            writeMutex.withLock {
+            writeLock.withLock {
                 store.setGlanceProviderOrder(providers.joinToString(separator = ",") { it.id })
                 _settings.value = store.readSnapshot()
             }
         }
 
     suspend fun setDebugMode(enabled: Boolean) = withContext(ioDispatcher) {
-        writeMutex.withLock {
+        writeLock.withLock {
             store.setDebugMode(enabled)
             _settings.value = store.readSnapshot()
+        }
+    }
+
+    companion object {
+        private val sharedGeneration = AtomicLong(0L)
+        private val _generationFlow = MutableStateFlow(0L)
+        val generationFlow: StateFlow<Long> = _generationFlow.asStateFlow()
+
+        fun currentGeneration(): Long = sharedGeneration.get()
+
+        fun bumpGeneration(): Long {
+            val next = sharedGeneration.incrementAndGet()
+            _generationFlow.value = next
+            return next
+        }
+
+        internal fun resetGenerationForTest(value: Long = 0L) {
+            sharedGeneration.set(value)
+            _generationFlow.value = value
         }
     }
 }

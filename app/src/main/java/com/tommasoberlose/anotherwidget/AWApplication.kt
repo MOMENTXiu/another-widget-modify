@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.chibatching.kotpref.Kotpref
 import com.tommasoberlose.anotherwidget.di.AppContainer
 import com.tommasoberlose.anotherwidget.global.Preferences
+import com.tommasoberlose.anotherwidget.helpers.BackupManager
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 
 class AWApplication : Application() {
@@ -28,6 +29,9 @@ class AWApplication : Application() {
         AppCompatDelegate.setDefaultNightMode(Preferences.darkThemePreference)
 
         sanitizeCorruptTextSizes()
+
+        // Complete schedule/widget reconciliation if a previous backup restore was interrupted.
+        BackupManager.reconcilePendingRestoreIfNeeded(this)
     }
 
     /**

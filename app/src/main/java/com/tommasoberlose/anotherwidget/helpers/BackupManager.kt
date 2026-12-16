@@ -45,6 +45,8 @@ object BackupManager {
     const val VERSION = 1
 
     private const val MAX_FILE_BYTES = 4 * 1024 * 1024
+    private const val RESTORE_STATE_PREFS = "another_widget_restore_state"
+    private const val KEY_RESTORE_PENDING_RECONCILE = "restore_pending_reconcile"
 
     private val gson = Gson()
 
@@ -142,8 +144,15 @@ object BackupManager {
             return ParseResult.Error(Failure.NOT_A_BACKUP)
         }
 
-        val version = document.get("version")?.takeIf { it.isJsonPrimitive }?.asInt
+        val versionPrimitive = document.get("version")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
             ?: return ParseResult.Error(Failure.NOT_A_BACKUP)
+
+        val version = try {
+            val exact = versionPrimitive.asBigDecimal
+            exact.intValueExact()
+        } catch (ex: Exception) {
+            return ParseResult.Error(Failure.NOT_A_BACKUP)
+        }
 
         // A simple dispatch is enough for now; v1 is the only version that exists.
         if (version < 1 || version > VERSION) return ParseResult.Error(Failure.UNSUPPORTED_VERSION)
@@ -236,6 +245,12 @@ object BackupManager {
 
                 // Runtime state never travels in a backup, so it must not survive a restore either.
                 weatherForecastCache = ""
+                weatherForecastTime = 0L
+                weatherIcon = ""
+                weatherRegionId = ""
+                weatherRegionName = ""
+                weatherRegionLat = ""
+                weatherRegionLon = ""
                 lastLocationTimestamp = 0L
                 weatherProviderError = ""
                 weatherProviderLocationError = ""
@@ -259,18 +274,19 @@ object BackupManager {
 
     /** Applies a validated backup and rebuilds everything that depends on the configuration. */
     fun restore(context: Context, backup: ValidatedBackup): Boolean = try {
-        backup.apply()
+        setRestorePendingReconcile(context, true)
 
-        AWApplication.containerOrNull?.settingsRepository?.let { repo ->
-            repo.incrementWeatherConfigGeneration()
-            repo.refreshSnapshot()
+        val repo = AWApplication.containerOrNull?.settingsRepository
+        if (repo != null) {
+            repo.runWriteLocked {
+                backup.apply()
+            }
+        } else {
+            backup.apply()
         }
 
-        // The schedules and the widget follow the restored configuration.
-        WeatherReceiver.setUpdates(context)
-        LocationChangeReceiver.setUpdates(context)
-        MainWidget.updateWidget(context, "restore")
-        EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
+        reconcileAfterRestore(context)
+        setRestorePendingReconcile(context, false)
 
         DebugLogger.d(
             "BackupManager",
@@ -280,5 +296,44 @@ object BackupManager {
     } catch (ex: Exception) {
         DebugLogger.w("BackupManager", "backup restore failed: ${ex.javaClass.simpleName}")
         false
+    }
+
+    /**
+     * Cold-start recovery (B04): if the process died after writing restored preferences but before
+     * OS schedules and widgets finished reconciling, complete reconciliation on next app start.
+     */
+    fun reconcilePendingRestoreIfNeeded(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(RESTORE_STATE_PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_RESTORE_PENDING_RECONCILE, false)) {
+            return false
+        }
+        return try {
+            reconcileAfterRestore(context)
+            setRestorePendingReconcile(context, false)
+            DebugLogger.d("BackupManager", "completed pending restore reconciliation on cold start")
+            true
+        } catch (ex: Exception) {
+            DebugLogger.w("BackupManager", "pending restore reconciliation failed: ${ex.javaClass.simpleName}")
+            false
+        }
+    }
+
+    private fun reconcileAfterRestore(context: Context) {
+        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.bumpGeneration()
+        AWApplication.containerOrNull?.settingsRepository?.refreshSnapshot()
+
+        // The schedules and the widget follow the restored configuration.
+        WeatherReceiver.setUpdates(context)
+        LocationChangeReceiver.setUpdates(context)
+        MainWidget.updateWidget(context, "restore")
+        EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
+    }
+
+    private fun setRestorePendingReconcile(context: Context, pending: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(RESTORE_STATE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_RESTORE_PENDING_RECONCILE, pending)
+            .commit()
     }
 }
