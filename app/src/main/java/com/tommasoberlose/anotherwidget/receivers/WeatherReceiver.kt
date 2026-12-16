@@ -40,8 +40,6 @@ class WeatherReceiver : BroadcastReceiver() {
         private const val MINUTE = 60 * 1000L
 
         fun setUpdates(context: Context) {
-            removeUpdates(context)
-
             if (Preferences.showWeather) {
                 val intervalMinutes = when (Preferences.weatherRefreshPeriod) {
                     0 -> 30
@@ -53,6 +51,8 @@ class WeatherReceiver : BroadcastReceiver() {
                     else -> 60
                 }
                 val interval = MINUTE * intervalMinutes
+                // B07: update WorkManager periodic work in-place via ExistingPeriodicWorkPolicy.UPDATE
+                // without calling removeUpdates() (which would cancel periodic & in-flight manual work).
                 WeatherRefreshWorker.schedulePeriodic(context, intervalMinutes)
                 with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
                     DebugLogger.d("WeatherReceiver", "schedule inexact repeating weather updates intervalMs=$interval")
@@ -69,6 +69,7 @@ class WeatherReceiver : BroadcastReceiver() {
                     )
                 }
             } else {
+                removeUpdates(context)
                 DebugLogger.d("WeatherReceiver", "weather disabled, no weather updates scheduled")
             }
         }

@@ -93,4 +93,15 @@ class SchedulingPolicyTest {
     fun `notification timeout request code is unified to 28943`() {
         assertEquals(28943, SchedulingPolicy.NOTIFICATION_TIMEOUT_REQUEST_CODE)
     }
+
+    @Test
+    fun `recurring event occurrences produce distinct URIs and request codes`() {
+        val uri1 = SchedulingPolicy.eventOccurrenceUriString(instanceId = 101L, startDate = now + 3_600_000L)
+        val uri2 = SchedulingPolicy.eventOccurrenceUriString(instanceId = 102L, startDate = now + 90_000_000L)
+        val rc1 = SchedulingPolicy.eventOccurrenceRequestCode(instanceId = 101L, startDate = now + 3_600_000L)
+        val rc2 = SchedulingPolicy.eventOccurrenceRequestCode(instanceId = 102L, startDate = now + 90_000_000L)
+
+        assertTrue(uri1 != uri2)
+        assertTrue(rc1 != rc2)
+    }
 }

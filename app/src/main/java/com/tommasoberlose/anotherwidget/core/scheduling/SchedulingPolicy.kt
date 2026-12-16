@@ -4,9 +4,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.receivers.UpdatesReceiver
+import java.util.Objects
 
 /**
  * Pure scheduling calculations and guarded target-37 AlarmManager / PendingIntent helpers.
@@ -130,10 +132,14 @@ object SchedulingPolicy {
     /** Paired PendingIntent for NotificationListener timeout (create & cancel share requestCode 28943). */
     fun notificationTimeoutPendingIntent(
         context: Context,
-        forCancel: Boolean
+        forCancel: Boolean,
+        notificationGeneration: Long = -1L
     ): PendingIntent? {
         val intent = Intent(context, UpdatesReceiver::class.java).apply {
             action = Actions.ACTION_CLEAR_NOTIFICATION
+            if (!forCancel && notificationGeneration >= 0L) {
+                putExtra(UpdatesReceiver.NOTIFICATION_GENERATION, notificationGeneration)
+            }
         }
         val flags = if (forCancel) {
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
@@ -143,17 +149,32 @@ object SchedulingPolicy {
         return PendingIntent.getBroadcast(context, NOTIFICATION_TIMEOUT_REQUEST_CODE, intent, flags)
     }
 
-    /** Paired PendingIntent for UpdatesReceiver event alarms (create & cancel share ACTION_TIME_UPDATE). */
+    /**
+     * Occurrence-scoped URI and request code for recurring event alarms so distinct instances
+     * sharing an `eventID` never collide (B08).
+     */
+    fun eventOccurrenceUriString(instanceId: Long, startDate: Long): String =
+        "anotherwidget://event/$instanceId/$startDate"
+
+    fun eventOccurrenceRequestCode(instanceId: Long, startDate: Long): Int =
+        Objects.hash(instanceId, startDate)
+
+    /** Paired PendingIntent for UpdatesReceiver event alarms (create & cancel share occurrence URI + ACTION_TIME_UPDATE). */
     fun eventUpdatePendingIntent(
         context: Context,
+        instanceId: Long,
+        startDate: Long,
         eventId: Long,
         includeEventIdExtra: Boolean,
         forCancel: Boolean
     ): PendingIntent? {
         val intent = Intent(context, UpdatesReceiver::class.java).apply {
             action = Actions.ACTION_TIME_UPDATE
+            data = Uri.parse(eventOccurrenceUriString(instanceId, startDate))
             if (includeEventIdExtra && !forCancel) {
                 putExtra(UpdatesReceiver.EVENT_ID, eventId)
+                putExtra(UpdatesReceiver.INSTANCE_ID, instanceId)
+                putExtra(UpdatesReceiver.EVENT_START_DATE, startDate)
             }
         }
         val flags = if (forCancel) {
@@ -161,6 +182,11 @@ object SchedulingPolicy {
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         }
-        return PendingIntent.getBroadcast(context, eventId.toInt(), intent, flags)
+        return PendingIntent.getBroadcast(
+            context,
+            eventOccurrenceRequestCode(instanceId, startDate),
+            intent,
+            flags
+        )
     }
 }

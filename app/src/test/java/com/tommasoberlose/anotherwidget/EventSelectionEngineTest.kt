@@ -113,6 +113,7 @@ class EventSelectionEngineTest {
                 return 1
             }
             override fun findFirstByEventId(eventId: Long): EventEntity? = null
+            override fun findByOccurrence(instanceId: Long, startDate: Long): EventEntity? = null
             override fun getFutureEvents(now: Long): List<EventEntity> = emptyList()
             override fun getEventsWithinLimit(now: Long, limit: Long): List<EventEntity> = emptyList()
         }
@@ -150,6 +151,7 @@ class EventSelectionEngineTest {
                 return 1
             }
             override fun findFirstByEventId(eventId: Long): EventEntity? = null
+            override fun findByOccurrence(instanceId: Long, startDate: Long): EventEntity? = null
             override fun getFutureEvents(now: Long): List<EventEntity> = emptyList()
             override fun getEventsWithinLimit(now: Long, limit: Long): List<EventEntity> = emptyList()
         }

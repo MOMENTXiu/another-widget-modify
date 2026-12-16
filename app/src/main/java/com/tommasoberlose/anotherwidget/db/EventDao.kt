@@ -65,6 +65,27 @@ interface EventDao {
     }
 
     @Transaction
+    fun replaceAllWithSelection(
+        events: List<EventEntity>,
+        selectedInstanceId: Long,
+        selectedStartDate: Long,
+        selectedEventId: Long
+    ) {
+        deleteAll()
+        if (events.isNotEmpty()) {
+            insertAll(events)
+        }
+        upsertSyncState(
+            EventSyncStateEntity(
+                hasSynced = true,
+                selectedInstanceId = selectedInstanceId,
+                selectedStartDate = selectedStartDate,
+                selectedEventId = selectedEventId
+            )
+        )
+    }
+
+    @Transaction
     fun clearAllSynced() {
         deleteAll()
         upsertSyncState(
@@ -79,6 +100,9 @@ interface EventDao {
 
     @Query("SELECT * FROM events WHERE eventID = :eventId ORDER BY rowId ASC LIMIT 1")
     fun findFirstByEventId(eventId: Long): EventEntity?
+
+    @Query("SELECT * FROM events WHERE id = :instanceId AND startDate = :startDate ORDER BY rowId ASC LIMIT 1")
+    fun findByOccurrence(instanceId: Long, startDate: Long): EventEntity?
 
     @Query("SELECT * FROM events WHERE endDate > :now ORDER BY rowId ASC")
     fun getFutureEvents(now: Long): List<EventEntity>

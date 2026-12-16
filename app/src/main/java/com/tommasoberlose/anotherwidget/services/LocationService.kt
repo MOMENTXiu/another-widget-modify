@@ -16,6 +16,7 @@ import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
 import com.tommasoberlose.anotherwidget.core.scheduling.LocationCheckWorker
 import com.tommasoberlose.anotherwidget.core.scheduling.WeatherRefreshWorker
+import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
@@ -130,6 +131,7 @@ class LocationService : Service() {
                 return
             }
             if (LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd)) {
+                LocationCheckWorker.cancel(context)
                 DebugLogger.d("LocationService", "bypass reason=manual_location trigger=$trigger flow=$flowId")
                 if (trigger == TRIGGER_MANUAL_REFRESH) {
                     WeatherRefreshWorker.enqueueOneTime(context, trigger = "manual_refresh", flowId = flowId)
@@ -144,6 +146,7 @@ class LocationService : Service() {
             val appContext = context.applicationContext
             Kotpref.init(appContext)
             val isManualRefresh = trigger == TRIGGER_MANUAL_REFRESH
+            val capturedGeneration = WeatherRefreshController.currentGeneration(appContext)
 
             try {
                 DebugLogger.d(
@@ -185,7 +188,7 @@ class LocationService : Service() {
                         val lat = Preferences.customLocationLat.toDoubleOrNull()
                         val lon = Preferences.customLocationLon.toDoubleOrNull()
                         if (lat != null && lon != null) {
-                            processPosition(appContext, lat, lon, "cached_fallback", flowId, isManualRefresh)
+                            processPosition(appContext, lat, lon, "cached_fallback", flowId, isManualRefresh, capturedGeneration)
                         } else {
                             Preferences.weatherProviderLocationError =
                                 appContext.getString(R.string.weather_provider_error_missing_location)
@@ -224,7 +227,8 @@ class LocationService : Service() {
                             decision.candidate.longitude,
                             "last_known:${decision.candidate.provider}",
                             flowId,
-                            isManualRefresh
+                            isManualRefresh,
+                            capturedGeneration
                         )
                     }
 
@@ -233,7 +237,7 @@ class LocationService : Service() {
                             "LocalLocationChange",
                             "no usable last-known, requesting current network location flow=$flowId"
                         )
-                        requestFreshAndProcess(appContext, locationManager, flowId, isManualRefresh)
+                        requestFreshAndProcess(appContext, locationManager, flowId, isManualRefresh, capturedGeneration)
                     }
                 }
             } finally {
@@ -272,7 +276,8 @@ class LocationService : Service() {
             context: Context,
             locationManager: LocationManager,
             flowId: String,
-            isManualRefresh: Boolean
+            isManualRefresh: Boolean,
+            capturedGeneration: Long
         ) {
             val fix = withTimeoutOrNull(Constants.LOCATION_FRESH_TIMEOUT_MS) {
                 requestCurrentNetworkLocation(context, locationManager, flowId)
@@ -294,7 +299,7 @@ class LocationService : Service() {
                     "currentLocation callback provider=${fix.provider} lat=${fix.latitude} lon=${fix.longitude} " +
                         "accuracy=${fix.accuracy} flow=$flowId"
                 )
-                processPosition(context, fix.latitude, fix.longitude, "current_network", flowId, isManualRefresh)
+                processPosition(context, fix.latitude, fix.longitude, "current_network", flowId, isManualRefresh, capturedGeneration)
                 return
             }
 
@@ -306,13 +311,17 @@ class LocationService : Service() {
                 val latitude = Preferences.customLocationLat.toDoubleOrNull()
                 val longitude = Preferences.customLocationLon.toDoubleOrNull()
                 if (latitude != null && longitude != null) {
-                    processPosition(context, latitude, longitude, "stale_cache", flowId, isManualRefresh)
+                    processPosition(context, latitude, longitude, "stale_cache", flowId, isManualRefresh, capturedGeneration)
                     return
                 }
             }
 
-            DebugLogger.w("LocalLocationChange", "failed reason=location_unavailable flow=$flowId")
-            Preferences.weatherProviderLocationError = context.getString(R.string.weather_provider_error_missing_location)
+            if (WeatherRefreshController.currentGeneration(context) == capturedGeneration &&
+                !LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd)
+            ) {
+                DebugLogger.w("LocalLocationChange", "failed reason=location_unavailable flow=$flowId")
+                Preferences.weatherProviderLocationError = context.getString(R.string.weather_provider_error_missing_location)
+            }
         }
 
         private suspend fun processPosition(
@@ -321,7 +330,8 @@ class LocationService : Service() {
             longitude: Double,
             source: String,
             flowId: String,
-            isManualRefresh: Boolean
+            isManualRefresh: Boolean,
+            capturedGeneration: Long
         ) {
             val stored = WeatherRegionStore.load()
             val existingForecast = WeatherCache.load()
@@ -332,7 +342,12 @@ class LocationService : Service() {
                     "region old=${stored.id} new=${stored.id} changed=false " +
                         "distanceMeters=${WeatherRegionStore.distanceFromAnchor(stored, latitude, longitude).toInt()} resolve=reused flow=$flowId"
                 )
-                LocationHelper.saveLocation(latitude, longitude, System.currentTimeMillis(), source = source, flowId = flowId)
+                if (!LocationHelper.saveAutoLocationIfUnchanged(
+                        context, latitude, longitude, System.currentTimeMillis(), capturedGeneration, source = source, flowId = flowId
+                    )
+                ) {
+                    return
+                }
                 if (LocationWorkPolicy.shouldRefreshWeatherOnReuseShortcut(isManualRefresh, existingForecast != null)) {
                     val reason = if (isManualRefresh) "manual_refresh" else "initial_load"
                     DebugLogger.d("LocalWeather", "refresh requested reason=$reason flow=$flowId")
@@ -348,13 +363,19 @@ class LocationService : Service() {
             val newRegionName = resolved?.second ?: ""
             val outcome = LocationChangePolicy.compareRegions(stored?.id ?: "", newRegionId)
 
+            if (!LocationHelper.saveAutoLocationIfUnchanged(
+                    context, latitude, longitude, System.currentTimeMillis(), capturedGeneration, source = source, flowId = flowId
+                )
+            ) {
+                return
+            }
+
             when (outcome) {
                 LocationChangePolicy.RegionOutcome.Same -> {
                     DebugLogger.d(
                         "LocalLocationChange",
                         "region old=${stored?.id} new=$newRegionId changed=false resolve=looked_up flow=$flowId"
                     )
-                    LocationHelper.saveLocation(latitude, longitude, System.currentTimeMillis(), source = source, flowId = flowId)
                     if (LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, existingForecast != null)) {
                         val reason = if (isManualRefresh) "manual_refresh" else "initial_load"
                         DebugLogger.d("LocalWeather", "refresh requested reason=$reason flow=$flowId")
@@ -369,7 +390,6 @@ class LocationService : Service() {
                         "LocalLocationChange",
                         "region old=${stored?.id} new=$newRegionId changed=true name=$newRegionName flow=$flowId"
                     )
-                    LocationHelper.saveLocation(latitude, longitude, System.currentTimeMillis(), source = source, flowId = flowId)
                     WeatherRegionStore.save(newRegionId, newRegionName, latitude, longitude)
                     val reason = if (isManualRefresh) "manual_refresh" else "location_changed"
                     DebugLogger.d("LocalWeather", "refresh requested reason=$reason flow=$flowId")
@@ -381,7 +401,6 @@ class LocationService : Service() {
                         "LocalLocationChange",
                         "region adopted new=$newRegionId name=$newRegionName reason=first_run flow=$flowId"
                     )
-                    LocationHelper.saveLocation(latitude, longitude, System.currentTimeMillis(), source = source, flowId = flowId)
                     WeatherRegionStore.save(newRegionId, newRegionName, latitude, longitude)
                     // K07 fix: first location fix immediately fetches weather instead of waiting for next interval.
                     if (LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, existingForecast != null)) {
@@ -395,7 +414,6 @@ class LocationService : Service() {
                     DebugLogger.w("LocalLocationChange", "region resolve failed flow=$flowId")
                     val moved = existingForecast == null ||
                         WeatherCache.distanceTo(existingForecast, latitude, longitude) > Constants.WEATHER_LOCATION_CHANGE_THRESHOLD
-                    LocationHelper.saveLocation(latitude, longitude, System.currentTimeMillis(), source = source, flowId = flowId)
                     if (LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, existingForecast != null, moved)) {
                         val reason = if (isManualRefresh) "manual_refresh" else "location_changed"
                         DebugLogger.d("LocalLocationChange", "region unresolved, fallback triggers refresh reason=$reason flow=$flowId")

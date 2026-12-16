@@ -69,6 +69,7 @@ object WeatherHelper {
             return
         }
         if (LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd)) {
+            LocationCheckWorker.cancel(context)
             DebugLogger.d("LocalLocationChange", "bypass_location reason=manual_location trigger=$trigger flow=$flowId")
             if (trigger == LocationService.TRIGGER_MANUAL_REFRESH) {
                 WeatherRefreshWorker.enqueueOneTime(context, trigger = "manual_refresh", flowId = flowId)

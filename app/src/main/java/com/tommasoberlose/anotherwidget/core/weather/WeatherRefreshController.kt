@@ -1,28 +1,29 @@
 package com.tommasoberlose.anotherwidget.core.weather
 
+import android.content.Context
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.helpers.CachedWeatherForecast
 import com.tommasoberlose.anotherwidget.helpers.WeatherCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Coordinates serialized QWeather refreshes across all callers using a single shared [Mutex]
- * and a monotonic [weatherConfigGeneration] counter so stale in-flight responses after location
- * or credential changes are discarded instead of overwriting fresh state.
+ * and delegates generation tracking directly to [SettingsRepository]'s single authoritative
+ * `weatherConfigGeneration` counter (zero duplicate counters).
  */
 object WeatherRefreshController {
 
     val sharedMutex: Mutex = Mutex()
 
-    private val configGeneration = AtomicLong(0L)
-
-    fun currentGeneration(): Long = configGeneration.get()
+    fun currentGeneration(@Suppress("UNUSED_PARAMETER") context: Context? = null): Long =
+        SettingsRepository.currentGeneration()
 
     /** Call whenever QWeather credentials, location mode/coordinates, or backup restore changes. */
-    fun invalidateConfig(): Long = configGeneration.incrementAndGet()
+    fun invalidateConfig(@Suppress("UNUSED_PARAMETER") context: Context? = null): Long =
+        SettingsRepository.bumpGeneration()
 
     /**
      * Pure refresh decision (injectable [nowMs] and [distanceMeters] for deterministic JVM tests).
@@ -52,12 +53,13 @@ object WeatherRefreshController {
     }
 
     /**
-     * Serializes [block] on [mutex], capturing [configGeneration] before work begins and dropping
-     * the result if [invalidateConfig] was called while the network request was in flight.
+     * Serializes [block] on [mutex], capturing `weatherConfigGeneration` from [SettingsRepository]
+     * before work begins and dropping the result if config changed while the request was in flight.
      */
     suspend fun <T> executeSerialized(
+        context: Context? = null,
         mutex: Mutex = sharedMutex,
-        generationProvider: () -> Long = ::currentGeneration,
+        generationProvider: () -> Long = { currentGeneration(context) },
         block: suspend () -> T,
         onCommit: suspend (T) -> Unit
     ): ExecutionResult<T> {

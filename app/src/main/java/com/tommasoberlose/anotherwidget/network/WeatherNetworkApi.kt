@@ -52,98 +52,124 @@ class WeatherNetworkApi(val context: Context) {
      */
     suspend fun updateWeather(flowId: String = DebugLog.newFlowId(), reason: String = "weather_ttl") {
         Kotpref.init(context)
-        Preferences.weatherProviderError = "-"
-        Preferences.weatherProviderLocationError = ""
-
-        if (!Preferences.showWeather || Preferences.customLocationLat == "" || Preferences.customLocationLon == "") {
-            DebugLogger.w("WeatherRepository",
-                "weather update skipped reason=${if (!Preferences.showWeather) "weather_disabled" else "missing_coordinates"} flow=$flowId")
-            WeatherHelper.removeWeather(context)
-
-            EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
-            return
-        }
-
-        val latitude = Preferences.customLocationLat.toDoubleOrNull()
-        val longitude = Preferences.customLocationLon.toDoubleOrNull()
-        if (latitude == null || longitude == null) {
-            DebugLogger.w("WeatherRepository",
-                "weather update skipped reason=bad_coordinates lat=${Preferences.customLocationLat} lon=${Preferences.customLocationLon} flow=$flowId")
-            Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_missing_location)
-            EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
-            return
-        }
-
-        if (!QWeatherAuth.isConfigured()) {
-            DebugLogger.w("WeatherRepository", "weather update skipped reason=credentials_missing flow=$flowId")
-            Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_missing_key)
-            Preferences.weatherProviderLocationError = ""
-
-            WeatherHelper.removeWeather(context)
-            EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
-            return
-        }
 
         try {
             refreshMutex.withLock {
-                val capturedGeneration = WeatherRefreshController.currentGeneration()
+                val capturedGeneration = WeatherRefreshController.currentGeneration(context)
+                val showWeather = Preferences.showWeather
+                val rawLat = Preferences.customLocationLat
+                val rawLon = Preferences.customLocationLon
+
+                if (!showWeather || rawLat == "" || rawLon == "") {
+                    DebugLogger.w(
+                        "WeatherRepository",
+                        "weather update skipped reason=${if (!showWeather) "weather_disabled" else "missing_coordinates"} flow=$flowId"
+                    )
+                    Preferences.weatherProviderError = "-"
+                    Preferences.weatherProviderLocationError = ""
+                    WeatherHelper.removeWeather(context)
+                    return
+                }
+
+                val latitude = rawLat.toDoubleOrNull()
+                val longitude = rawLon.toDoubleOrNull()
+                if (latitude == null || longitude == null) {
+                    DebugLogger.w(
+                        "WeatherRepository",
+                        "weather update skipped reason=bad_coordinates lat=$rawLat lon=$rawLon flow=$flowId"
+                    )
+                    Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_missing_location)
+                    return
+                }
+
+                if (!QWeatherAuth.isConfigured()) {
+                    DebugLogger.w("WeatherRepository", "weather update skipped reason=credentials_missing flow=$flowId")
+                    Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_missing_key)
+                    Preferences.weatherProviderLocationError = ""
+                    WeatherHelper.removeWeather(context)
+                    return
+                }
+
+                Preferences.weatherProviderError = "-"
+                Preferences.weatherProviderLocationError = ""
+
                 var forecast = WeatherCache.load()
                 val isManualRefresh = reason == "manual_refresh"
                 val effectiveReason = LocationChangePolicy.effectiveReason(reason, forecast == null)
-                DebugLogger.d("WeatherRepository",
-                    "weather update reason=$effectiveReason lat=$latitude lon=$longitude ${describeCache(forecast)} flow=$flowId")
+                DebugLogger.d(
+                    "WeatherRepository",
+                    "weather update reason=$effectiveReason lat=$latitude lon=$longitude ${describeCache(forecast)} flow=$flowId"
+                )
 
                 val refreshedOverNetwork: Boolean
+                var networkErrorMessage: String? = null
                 if (needsRefresh(forecast, latitude, longitude, flowId, isManualRefresh)) {
-                    val refreshed = requestForecast(latitude, longitude, flowId, effectiveReason)
+                    val fetchResult = requestForecast(latitude, longitude, flowId, effectiveReason)
 
-                    if (WeatherRefreshController.currentGeneration() != capturedGeneration) {
-                        DebugLogger.d("WeatherRepository",
-                            "weather response discarded reason=stale_generation flow=$flowId")
+                    if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                        DebugLogger.d(
+                            "WeatherRepository",
+                            "weather response discarded reason=stale_generation flow=$flowId"
+                        )
                         return
                     }
 
-                    if (refreshed != null) {
-                        WeatherCache.save(refreshed)
-                        forecast = refreshed
+                    if (fetchResult.forecast != null) {
+                        WeatherCache.save(fetchResult.forecast)
+                        forecast = fetchResult.forecast
                         refreshedOverNetwork = true
                     } else {
-                        DebugLogger.w("WeatherCache",
+                        networkErrorMessage = fetchResult.errorMessage
+                        DebugLogger.w(
+                            "WeatherCache",
                             "refresh failed, keeping the old forecast kept=${forecast != null} " +
-                                "cacheAgeMs=${forecast?.let { WeatherCache.ageOf(it) } ?: 0L} flow=$flowId")
+                                "cacheAgeMs=${forecast?.let { WeatherCache.ageOf(it) } ?: 0L} flow=$flowId"
+                        )
                         refreshedOverNetwork = false
                     }
                 } else {
                     refreshedOverNetwork = false
                 }
 
-                if (WeatherRefreshController.currentGeneration() != capturedGeneration) {
-                    DebugLogger.d("WeatherRepository",
-                        "weather display skipped reason=stale_generation flow=$flowId")
+                if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                    DebugLogger.d(
+                        "WeatherRepository",
+                        "weather display skipped reason=stale_generation flow=$flowId"
+                    )
                     return
                 }
 
-                forecast?.let { cached ->
-                    val hour = WeatherCache.selectHour(cached)
+                val usableForecast = forecast?.takeIf { WeatherCache.isSamePlace(it, latitude, longitude) }
+                val hour = usableForecast?.let { WeatherCache.selectHour(it) }
 
-                    if (hour == null) {
-                        DebugLogger.w("WeatherRepository",
-                            "no cached hour close enough to now, leaving the weather as it is " +
-                                "cacheAgeMs=${WeatherCache.ageOf(cached)} hours=${cached.hours.size} flow=$flowId")
-                    } else {
-                        DebugLogger.d("WeatherRepository",
-                            "hour selected index=${cached.hours.indexOf(hour)} forecastTime=${DebugLog.timestamp(hour.forecastTime)} " +
-                                "code=${hour.code} temperature=${hour.temperatureC} cacheAgeMs=${WeatherCache.ageOf(cached)} flow=$flowId")
-                        display(hour, flowId)
+                if (hour != null) {
+                    DebugLogger.d(
+                        "WeatherRepository",
+                        "hour selected index=${usableForecast.hours.indexOf(hour)} forecastTime=${DebugLog.timestamp(hour.forecastTime)} " +
+                            "code=${hour.code} temperature=${hour.temperatureC} cacheAgeMs=${WeatherCache.ageOf(usableForecast)} flow=$flowId"
+                    )
+                    display(hour, flowId, preserveError = networkErrorMessage)
+                } else {
+                    // I08: clear stale icon when no valid hour exists for the current place, while preserving network error.
+                    DebugLogger.w(
+                        "WeatherRepository",
+                        "no usable cached hour for current location, clearing stale icon flow=$flowId"
+                    )
+                    if (!networkErrorMessage.isNullOrBlank()) {
+                        Preferences.weatherProviderError = networkErrorMessage
+                        Preferences.weatherProviderLocationError = ""
                     }
+                    WeatherHelper.removeWeather(context)
                 }
 
                 when {
-                    forecast == null ->
+                    hour == null ->
                         DebugLogger.w("WeatherRepository", "weather flow failed reason=no_usable_forecast requested=$effectiveReason flow=$flowId")
                     else ->
-                        DebugLogger.d("WeatherRepository",
-                            "weather flow complete source=${if (refreshedOverNetwork) "network" else "cache"} reason=$effectiveReason flow=$flowId")
+                        DebugLogger.d(
+                            "WeatherRepository",
+                            "weather flow complete source=${if (refreshedOverNetwork) "network" else "cache"} reason=$effectiveReason flow=$flowId"
+                        )
                 }
             }
         } catch (ce: CancellationException) {
@@ -260,7 +286,12 @@ class WeatherNetworkApi(val context: Context) {
         return shouldFetch
     }
 
-    private suspend fun requestForecast(latitude: Double, longitude: Double, flowId: String, reason: String): CachedWeatherForecast? {
+    private data class ForecastFetchResult(
+        val forecast: CachedWeatherForecast?,
+        val errorMessage: String? = null
+    )
+
+    private suspend fun requestForecast(latitude: Double, longitude: Double, flowId: String, reason: String): ForecastFetchResult {
         val startedAt = System.currentTimeMillis()
 
         DebugLogger.d("QWeatherApi",
@@ -276,34 +307,26 @@ class WeatherNetworkApi(val context: Context) {
 
                     if (hours.isEmpty()) {
                         DebugLogger.w("QWeatherApi", "parse failed reason=no_usable_entry flow=$flowId")
-                        Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_generic)
-                        Preferences.weatherProviderLocationError = ""
-                        null
+                        ForecastFetchResult(null, context.getString(R.string.weather_provider_error_generic))
                     } else {
                         DebugLogger.d("QWeatherApi",
                             "parse success entries=${hours.size} firstForecastTime=${DebugLog.timestamp(hours.first().forecastTime)} " +
                                 "lastForecastTime=${DebugLog.timestamp(hours.last().forecastTime)} flow=$flowId")
-                        Preferences.weatherProviderError = ""
-                        Preferences.weatherProviderLocationError = ""
-                        CachedWeatherForecast(System.currentTimeMillis(), latitude, longitude, hours)
+                        ForecastFetchResult(CachedWeatherForecast(System.currentTimeMillis(), latitude, longitude, hours))
                     }
                 }
                 is NetworkResponse.ServerError -> {
                     DebugLogger.w("QWeatherApi",
                         "request rejected status=${response.code} errorType=${errorTypeOf(response.body)} " +
                             "durationMs=${System.currentTimeMillis() - startedAt} flow=$flowId")
-                    Preferences.weatherProviderError = qWeatherErrorMessage(response.code, response.body)
-                    Preferences.weatherProviderLocationError = ""
-                    null
+                    ForecastFetchResult(null, qWeatherErrorMessage(response.code, response.body))
                 }
                 is NetworkResponse.NetworkError -> {
                     DebugLogger.w("QWeatherApi",
                         "request failed type=${response.error.javaClass.simpleName} message=${response.error.message} " +
                             "durationMs=${System.currentTimeMillis() - startedAt} flow=$flowId",
                         response.error)
-                    Preferences.weatherProviderError = connectionErrorMessage(response.error)
-                    Preferences.weatherProviderLocationError = ""
-                    null
+                    ForecastFetchResult(null, connectionErrorMessage(response.error))
                 }
                 else -> {
                     val cause = (response as? NetworkResponse.UnknownError)?.error
@@ -311,18 +334,14 @@ class WeatherNetworkApi(val context: Context) {
                         "request failed type=${cause?.javaClass?.simpleName} message=${cause?.message} " +
                             "durationMs=${System.currentTimeMillis() - startedAt} flow=$flowId",
                         cause)
-                    Preferences.weatherProviderError = unexpectedErrorMessage(cause)
-                    Preferences.weatherProviderLocationError = ""
-                    null
+                    ForecastFetchResult(null, unexpectedErrorMessage(cause))
                 }
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (ex: Exception) {
             DebugLogger.e("QWeatherApi", "request failed reason=exception flow=$flowId", ex)
-            Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_generic)
-            Preferences.weatherProviderLocationError = ""
-            null
+            ForecastFetchResult(null, context.getString(R.string.weather_provider_error_generic))
         }
     }
 
@@ -347,7 +366,7 @@ class WeatherNetworkApi(val context: Context) {
         }.sortedBy { it.forecastTime }
     }
 
-    private fun display(hour: CachedWeatherHour, flowId: String) {
+    private fun display(hour: CachedWeatherHour, flowId: String, preserveError: String? = null) {
         // The cache holds Celsius; the user preference decides what is displayed.
         val celsius = hour.temperatureC.toFloat()
 
@@ -355,7 +374,7 @@ class WeatherNetworkApi(val context: Context) {
         Preferences.weatherTemp = if (Preferences.weatherTempUnit == "F") celsius * 9f / 5f + 32f else celsius
         Preferences.weatherIcon = WeatherHelper.getQWeatherIcon(hour.code, isDaytimeNow())
         Preferences.weatherRealTempUnit = Preferences.weatherTempUnit
-        Preferences.weatherProviderError = ""
+        Preferences.weatherProviderError = preserveError ?: ""
         Preferences.weatherProviderLocationError = ""
 
         DebugLogger.d("WeatherRepository",

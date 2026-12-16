@@ -26,8 +26,9 @@ class CalendarSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (isStopped) return Result.success()
         DebugLogger.d("CalendarSyncWorker", "doWork start")
-        UpdateCalendarService.performCalendarSync(applicationContext)
+        UpdateCalendarService.performCalendarSync(applicationContext, isCancelled = { isStopped })
         return Result.success()
     }
 
@@ -38,6 +39,10 @@ class CalendarSyncWorker(
             val request = OneTimeWorkRequestBuilder<CalendarSyncWorker>().build()
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(UNIQUE_ONE_TIME, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(UNIQUE_ONE_TIME)
         }
     }
 }

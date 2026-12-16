@@ -19,6 +19,7 @@ import com.tommasoberlose.anotherwidget.helpers.MediaPlayerHelper
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
 import java.lang.Exception
 import java.util.*
+import java.util.concurrent.atomic.AtomicLong
 
 
 class NotificationListener : NotificationListenerService() {
@@ -50,8 +51,9 @@ class NotificationListener : NotificationListenerService() {
                         Preferences.lastNotificationIcon = 0
                     }
                     Preferences.lastNotificationPackage = sbn.packageName
+                    val generation = activeNotificationGeneration.incrementAndGet()
                     MainWidget.updateWidget(this, "notification_update")
-                    setTimeout(this)
+                    setTimeout(this, generation)
                 }
             }
         }
@@ -72,7 +74,7 @@ class NotificationListener : NotificationListenerService() {
         super.onNotificationRemoved(sbn)
     }
 
-    private fun setTimeout(context: Context) {
+    private fun setTimeout(context: Context, generation: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         SchedulingPolicy.notificationTimeoutPendingIntent(context, forCancel = true)?.let { existing ->
             alarmManager.cancel(existing)
@@ -88,7 +90,11 @@ class NotificationListener : NotificationListenerService() {
                 Constants.GlanceNotificationTimer.FIFTEEN_MINUTES -> 15 * 60 * 1000L
                 else -> 0L
             }
-            val pendingIntent = SchedulingPolicy.notificationTimeoutPendingIntent(context, forCancel = false) ?: return
+            val pendingIntent = SchedulingPolicy.notificationTimeoutPendingIntent(
+                context = context,
+                forCancel = false,
+                notificationGeneration = generation
+            ) ?: return
             SchedulingPolicy.scheduleGuardedAlarm(
                 alarmManager = alarmManager,
                 triggerAtMillis = Calendar.getInstance().timeInMillis + delayMs,
@@ -96,5 +102,19 @@ class NotificationListener : NotificationListenerService() {
                 preferExact = true
             )
         }
+    }
+
+    companion object {
+        private val activeNotificationGeneration = AtomicLong(0L)
+
+        fun currentNotificationGeneration(): Long = activeNotificationGeneration.get()
+
+        /**
+         * Returns true only when [intentGeneration] matches the currently active notification
+         * generation (or when `< 0` for legacy callers), preventing an already-delivered old
+         * timeout from clearing a newer notification (I15).
+         */
+        fun shouldClearForGeneration(intentGeneration: Long): Boolean =
+            intentGeneration < 0L || intentGeneration == activeNotificationGeneration.get()
     }
 }

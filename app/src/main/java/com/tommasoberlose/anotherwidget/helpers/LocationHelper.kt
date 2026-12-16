@@ -1,5 +1,7 @@
 package com.tommasoberlose.anotherwidget.helpers
 
+import android.content.Context
+import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
 import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -12,6 +14,8 @@ import com.tommasoberlose.anotherwidget.global.Preferences
  * losing the weather.
  */
 object LocationHelper {
+
+    private val writeLock = Any()
 
     fun hasCachedLocation(): Boolean =
         Preferences.customLocationLat != "" && Preferences.customLocationLon != ""
@@ -32,15 +36,48 @@ object LocationHelper {
     }
 
     fun saveLocation(latitude: Double, longitude: Double, fixTime: Long, source: String = "unknown", flowId: String = "") {
-        Preferences.customLocationLat = latitude.toString()
-        Preferences.customLocationLon = longitude.toString()
-        Preferences.lastLocationTimestamp = if (fixTime > 0) fixTime else System.currentTimeMillis()
+        synchronized(writeLock) {
+            Preferences.customLocationLat = latitude.toString()
+            Preferences.customLocationLon = longitude.toString()
+            Preferences.lastLocationTimestamp = if (fixTime > 0) fixTime else System.currentTimeMillis()
+        }
 
         DebugLogger.d("LocationCache",
             "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
                 if (flowId.isEmpty()) "" else " flow=$flowId")
     }
 
+    /**
+     * Atomically verifies manual mode is still off and `weatherConfigGeneration` is unchanged
+     * before writing an automatic location fix so a late auto fix never clobbers a manual city (B02).
+     */
+    fun saveAutoLocationIfUnchanged(
+        context: Context,
+        latitude: Double,
+        longitude: Double,
+        fixTime: Long,
+        capturedGeneration: Long,
+        source: String = "unknown",
+        flowId: String = ""
+    ): Boolean {
+        synchronized(writeLock) {
+            if (LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd) ||
+                WeatherRefreshController.currentGeneration(context) != capturedGeneration
+            ) {
+                DebugLogger.d("LocationCache", "discard auto write reason=config_changed_or_manual flow=$flowId")
+                return false
+            }
+            Preferences.customLocationLat = latitude.toString()
+            Preferences.customLocationLon = longitude.toString()
+            Preferences.lastLocationTimestamp = if (fixTime > 0) fixTime else System.currentTimeMillis()
+        }
+        DebugLogger.d("LocationCache",
+            "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
+                if (flowId.isEmpty()) "" else " flow=$flowId")
+        return true
+    }
+
     /** Invalidates any in-flight weather refresh when location configuration changes. */
-    fun invalidateWeatherConfig(): Long = WeatherRefreshController.invalidateConfig()
+    fun invalidateWeatherConfig(context: Context? = null): Long =
+        WeatherRefreshController.invalidateConfig(context)
 }

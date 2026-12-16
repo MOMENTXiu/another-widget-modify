@@ -41,14 +41,22 @@ class UpdatesReceiver : BroadcastReceiver() {
             Actions.ACTION_ALARM_UPDATE,
             Actions.ACTION_TIME_UPDATE -> {
                 MainWidget.updateWidget(context, "scheduled_refresh")
-                if (intent.hasExtra(EVENT_ID)) {
-                    setUpdates(context, intent.getLongExtra(EVENT_ID, -1))
+                if (intent.hasExtra(EVENT_ID) || intent.hasExtra(INSTANCE_ID)) {
+                    setUpdatesForOccurrence(
+                        context = context,
+                        instanceId = intent.getLongExtra(INSTANCE_ID, -1L),
+                        startDate = intent.getLongExtra(EVENT_START_DATE, -1L),
+                        eventId = intent.getLongExtra(EVENT_ID, -1L)
+                    )
                 }
             }
 
             Actions.ACTION_CLEAR_NOTIFICATION -> {
-                ActiveNotificationsHelper.clearLastNotification(context)
-                MainWidget.updateWidget(context, "notification_update")
+                val intentGeneration = intent.getLongExtra(NOTIFICATION_GENERATION, -1L)
+                if (NotificationListener.shouldClearForGeneration(intentGeneration)) {
+                    ActiveNotificationsHelper.clearLastNotification(context)
+                    MainWidget.updateWidget(context, "notification_update")
+                }
             }
             Actions.ACTION_UPDATE_GREETINGS -> {
                 MainWidget.updateWidget(context, "scheduled_refresh")
@@ -74,6 +82,9 @@ class UpdatesReceiver : BroadcastReceiver() {
 
     companion object {
         const val EVENT_ID = "EVENT_ID"
+        const val INSTANCE_ID = "INSTANCE_ID"
+        const val EVENT_START_DATE = "EVENT_START_DATE"
+        const val NOTIFICATION_GENERATION = "NOTIFICATION_GENERATION"
 
         fun setUpdates(context: Context, eventId: Long? = null) {
             val eventRepository = EventRepository(context)
@@ -89,6 +100,18 @@ class UpdatesReceiver : BroadcastReceiver() {
                     if (event != null) {
                         setEventUpdate(context, event)
                     }
+                }
+            } finally {
+                eventRepository.close()
+            }
+        }
+
+        fun setUpdatesForOccurrence(context: Context, instanceId: Long, startDate: Long, eventId: Long) {
+            val eventRepository = EventRepository(context)
+            try {
+                val event = eventRepository.getEventByOccurrence(instanceId, startDate, eventId)
+                if (event != null) {
+                    setEventUpdate(context, event)
                 }
             } finally {
                 eventRepository.close()
@@ -112,6 +135,8 @@ class UpdatesReceiver : BroadcastReceiver() {
 
             val pendingIntent = SchedulingPolicy.eventUpdatePendingIntent(
                 context = context,
+                instanceId = event.id,
+                startDate = event.startDate,
                 eventId = event.eventID,
                 includeEventIdExtra = plan.includeEventIdExtra,
                 forCancel = false
@@ -132,6 +157,8 @@ class UpdatesReceiver : BroadcastReceiver() {
                 eventRepository.getFutureEvents().forEach { event ->
                     val existing = SchedulingPolicy.eventUpdatePendingIntent(
                         context = context,
+                        instanceId = event.id,
+                        startDate = event.startDate,
                         eventId = event.eventID,
                         includeEventIdExtra = false,
                         forCancel = true

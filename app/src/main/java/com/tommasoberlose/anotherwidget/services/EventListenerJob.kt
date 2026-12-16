@@ -34,7 +34,7 @@ class EventListenerJob : JobService() {
         private const val jobId = 1005
         fun schedule(context: Context) {
             if (!Preferences.showEvents || !context.checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
-                remove(context)
+                UpdateCalendarService.clearCacheOnDisableOrRevocation(context)
                 return
             }
             val componentName = ComponentName(
