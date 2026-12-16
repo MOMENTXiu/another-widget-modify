@@ -13,8 +13,8 @@
 
 ## 后续决定
 
-1. 用户决定是否启动以及授权哪些工作包。若先做验证，优先在远端启用必需检查、独立审批及隔离的测试设备。Phase 0.5 收尾已获授权推送 origin/main，云端结果需在实际运行后另行记录。
-2. 指定 S00 与整合负责人，冻结契约版本，裁决字号、重复事件、位置调度等偏差。共享接口未经评审不能并行写入。
-3. 决定实现路线后重新核对工具链、数据库和 UI 门槛。Phase 0 提案尚未批准。任何新产品差异必须单独列明。
+1. **路线决议（S00 草案已完成）**：用户已通过 `/grill-me` 明确 D07/D08 路线（`compile 37 / target 37 / min 36`、Room 替代 Realm 与 RS 达成零 `.so`、桌面保持 RemoteViews、配置页采纳 05 设计稿并改用 Jetpack Compose M3 Expressive + 动态取色、清理 Billing 与占位 Firebase、K01/K05/K06/K07 纳入本轮修复），详见 [S00 决议](S00_DECISION_RECORD.md)。
+2. **远端 CI 状态**：第六轮云端运行 `49727715149` 已复核，仍有 3 条托管 Runner 下的 `ObsoleteLintCustomCheck` 指纹差异与云端模拟器启动超时，已在 [VALIDATION.md](VALIDATION.md) 如实登记，不计作通过。
+3. **下一步放行**：待用户审阅冻结 [S00 决议](S00_DECISION_RECORD.md) 后，授权在独立 worktree 启动 `S01`（K01 资源修复 + API 37 / AGP 9 / Room / Compose 构建基座）。
 
 独立 reviewer 的第一轮建议从双绑定、数据恢复、后台资格和 16 KB 警告入手，按 [证据入口](BASELINE.md) 在独立工作区重跑。所有剩余设备项见 [手册](DEVICE_SOP.md)。

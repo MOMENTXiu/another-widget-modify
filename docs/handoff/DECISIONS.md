@@ -8,5 +8,5 @@
 | D04 | 采用 TSV 稳定 ID、标准 Python、现有 JUnit 与 AndroidJUnitRunner、GitHub Actions | Phase 0.5 工程选择。未更换任何应用依赖 |
 | D05 | 139 → 同代码测试版 140 验证升级流程，纯测试 init script，不占用正式发版编号 | 实验选择，不含跨 schema 或真实用户数据 |
 | D06 | 历史缺陷逐项比较，桌面像素与应用参考截图分开 | 工程策略，跨指纹阈值待更多设备校准 |
-| D07 | API 37、min 36、Realm 版本、是否改库、UI 技术栈和视觉方向 | 待用户决策。[工具链实验](../modernization/02-dependency-audit.md) 与 [设计稿](../modernization/05-ui-design-proposal.md) 仅供参考 |
-| D08 | 开启现代门槛、迁移顺序、验收缺陷修复与历史行为差异、远端保护规则 | 由用户与独立审查者批准后执行 |
+| D07 | `compile 37 / target 37 / min 36`；迁至 Room 并彻底移除 Realm 与 RS（零 `.so`）；桌面保持 RemoteViews；配置页采用 Jetpack Compose（Material 3 Expressive + 动态取色）并采纳 [05 设计稿](../modernization/05-ui-design-proposal.md) 信息架构；移除 Play Billing 内购与占位 Firebase/Crashlytics（保留本地诊断日志，Google Fit 按需评估） | 用户已拍板（见 [S00 决议](S00_DECISION_RECORD.md)），待审阅冻结 |
+| D08 | K01 Release 资源、K05 字号与备份边界、K06/K07 调度与候选缺陷全部纳入本轮修复并同步更新契约；先落 S00 决议并经用户审阅后再开 S01 worktree | 用户已拍板原则（见 [S00 决议](S00_DECISION_RECORD.md)），待最终放行 S01 |
