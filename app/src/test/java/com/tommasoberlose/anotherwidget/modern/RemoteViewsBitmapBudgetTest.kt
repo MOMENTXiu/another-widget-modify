@@ -16,32 +16,39 @@ class RemoteViewsBitmapBudgetTest {
     }
 
     @Test
-    fun `distinct bitmaps accumulate across ARGB_8888 body and ALPHA_8 hotspots while duplicates count once`() {
-        val budget = RemoteViewsBitmapBudget(boundsWidthPx = 1080, boundsHeightPx = 2400)
-        val bodyBytes = RemoteViewsBitmapBudget.estimateBitmapBytes(
-            widthPx = 900,
-            heightPx = 300,
-            bytesPerPixel = RemoteViewsBitmapBudget.BYTES_PER_PIXEL_ARGB_8888
-        )
-        val hotspotBytes = RemoteViewsBitmapBudget.estimateBitmapBytes(
-            widthPx = 300,
-            heightPx = 100,
-            bytesPerPixel = RemoteViewsBitmapBudget.BYTES_PER_PIXEL_ALPHA_8
-        )
+    fun `budget enforces strict less-than maxBytes invariant`() {
+        val budget = RemoteViewsBitmapBudget(boundsWidthPx = 100, boundsHeightPx = 100, maxBytes = 1000L)
+        assertEquals(999L, budget.effectiveLimitBytes)
 
-        val sharedHotspotKey = Any()
-        assertTrue(budget.recordAllocation("body", bodyBytes))
-        assertTrue(budget.recordAllocation(sharedHotspotKey, hotspotBytes))
-        // Recording the exact same distinct bitmap identity a second time must not double-count.
-        assertTrue(budget.recordAllocation(sharedHotspotKey, hotspotBytes))
-
-        assertEquals(bodyBytes + hotspotBytes, budget.totalBytes())
-        assertEquals(budget.maxBytes - (bodyBytes + hotspotBytes), budget.remainingBytes())
+        // Exactly maxBytes (1000) must be rejected; 999 must succeed.
+        assertFalse(budget.recordAllocation("exact_max", 1000L))
+        assertTrue(budget.recordAllocation("strict_under", 999L))
+        assertEquals(999L, budget.totalBytes())
+        assertEquals(0L, budget.remainingBytes())
         assertFalse(budget.isOverBudget())
     }
 
     @Test
-    fun `computeScaleFactor deterministically shrinks oversized bitmap within remaining budget`() {
+    fun `hotspot masks deduplicate by dimensions and reserve budget before body`() {
+        val budget = RemoteViewsBitmapBudget(boundsWidthPx = 1080, boundsHeightPx = 2400)
+        val hotspot1Bytes = RemoteViewsBitmapBudget.estimateBitmapBytes(300, 100, RemoteViewsBitmapBudget.BYTES_PER_PIXEL_ALPHA_8)
+        val hotspot2Bytes = RemoteViewsBitmapBudget.estimateBitmapBytes(500, 100, RemoteViewsBitmapBudget.BYTES_PER_PIXEL_ALPHA_8)
+
+        // Reserve hotspot masks first; duplicate (300x100) mask is deduplicated and counted once.
+        assertTrue(budget.recordHotspotMask(300, 100))
+        assertTrue(budget.recordHotspotMask(300, 100))
+        assertTrue(budget.recordHotspotMask(500, 100))
+        assertEquals(hotspot1Bytes + hotspot2Bytes, budget.totalBytes())
+
+        // Body then fits into the remaining budget without disturbing reserved hotspots.
+        val bodyBytes = RemoteViewsBitmapBudget.estimateBitmapBytes(900, 300, RemoteViewsBitmapBudget.BYTES_PER_PIXEL_ARGB_8888)
+        assertTrue(budget.recordAllocation("body", bodyBytes))
+        assertEquals(hotspot1Bytes + hotspot2Bytes + bodyBytes, budget.totalBytes())
+        assertFalse(budget.isOverBudget())
+    }
+
+    @Test
+    fun `computeScaleFactor deterministically shrinks oversized bitmap strictly within remaining budget`() {
         val width = 4000
         val height = 2000
         val bitmapBytes = RemoteViewsBitmapBudget.estimateBitmapBytes(width, height, 4) // 32 MB

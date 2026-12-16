@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -36,9 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,7 +155,12 @@ fun SettingSwitchRow(
     } else {
         modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
     }
 
     Row(
@@ -165,13 +175,15 @@ fun SettingSwitchRow(
                 .then(
                     if (onRowClick != null) {
                         Modifier
+                            .defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(enabled = enabled, role = Role.Button, onClick = onRowClick)
                             .padding(vertical = 4.dp)
                     } else {
                         Modifier.padding(vertical = 4.dp)
                     }
-                )
+                ),
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = title,
@@ -209,8 +221,13 @@ fun SettingSwitchRow(
         ) {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
-                enabled = enabled
+                onCheckedChange = if (onRowClick != null) onCheckedChange else null,
+                enabled = enabled,
+                modifier = if (onRowClick != null) {
+                    Modifier.semantics { contentDescription = "$title switch" }
+                } else {
+                    Modifier
+                }
             )
         }
     }
@@ -306,10 +323,12 @@ fun SizeStepperRow(
                     onValueChange(next)
                 },
                 enabled = value > minValue,
-                modifier = Modifier.sizeIn(
-                    minWidth = AnotherWidgetTokens.MinTouchTarget,
-                    minHeight = AnotherWidgetTokens.MinTouchTarget
-                ),
+                modifier = Modifier
+                    .sizeIn(
+                        minWidth = AnotherWidgetTokens.MinTouchTarget,
+                        minHeight = AnotherWidgetTokens.MinTouchTarget
+                    )
+                    .semantics { contentDescription = "Decrease $title" },
                 contentPadding = ButtonDefaults.TextButtonContentPadding
             ) {
                 Text("−", style = MaterialTheme.typography.titleLarge)
@@ -329,7 +348,9 @@ fun SizeStepperRow(
                 singleLine = true,
                 suffix = { Text(unitSuffix) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = "$title value in $unitSuffix" }
             )
 
             FilledTonalButton(
@@ -338,10 +359,12 @@ fun SizeStepperRow(
                     onValueChange(next)
                 },
                 enabled = value < maxValue,
-                modifier = Modifier.sizeIn(
-                    minWidth = AnotherWidgetTokens.MinTouchTarget,
-                    minHeight = AnotherWidgetTokens.MinTouchTarget
-                ),
+                modifier = Modifier
+                    .sizeIn(
+                        minWidth = AnotherWidgetTokens.MinTouchTarget,
+                        minHeight = AnotherWidgetTokens.MinTouchTarget
+                    )
+                    .semantics { contentDescription = "Increase $title" },
                 contentPadding = ButtonDefaults.TextButtonContentPadding
             ) {
                 Text("+", style = MaterialTheme.typography.titleLarge)
@@ -380,7 +403,7 @@ fun <T> SegmentedChoiceRow(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     modifier = Modifier.defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
                 ) {
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -397,6 +420,7 @@ enum class StatusBannerSeverity {
  * Inline status/permission/error banner using Material 3 container roles (`errorContainer` for errors,
  * `secondaryContainer` for info/warnings) with optional primary & secondary action buttons.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatusBanner(
     title: String,
@@ -419,8 +443,16 @@ fun StatusBanner(
         StatusBannerSeverity.INFO -> MaterialTheme.colorScheme.onSecondaryContainer
     }
 
+    val bannerSemantics = when (severity) {
+        StatusBannerSeverity.ERROR -> Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+        StatusBannerSeverity.WARNING -> Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        StatusBannerSeverity.INFO -> Modifier
+    }
+
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(bannerSemantics),
         shape = RoundedCornerShape(AnotherWidgetTokens.GroupCornerRadius),
         color = containerColor
     ) {
@@ -444,9 +476,9 @@ fun StatusBanner(
             }
             if (!primaryActionLabel.isNullOrBlank() || !secondaryActionLabel.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (!primaryActionLabel.isNullOrBlank() && onPrimaryAction != null) {
                         FilledTonalButton(

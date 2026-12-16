@@ -77,10 +77,11 @@ class StandardWidget(val context: Context) {
         // Clock
         views = ClockWidget(context).updateClockView(views, appWidgetId)
 
-        // Setup listener
+        // Setup listener: reserve & deduplicate transparent hotspots first, then fit body coherently (B06/I01)
         try {
             val generatedBinding = generateWidgetView(typeface) ?: return null
 
+            views = updateGridView(generatedBinding, views, appWidgetId, budget)
             RemoteViewsBitmapBudget.applyBitmap(
                 views = views,
                 viewId = R.id.bitmap_container,
@@ -88,7 +89,6 @@ class StandardWidget(val context: Context) {
                 budget = budget,
                 tag = "standard_body"
             )
-            views = updateGridView(generatedBinding, views, appWidgetId, budget)
         } catch (ex: Exception) {
             DebugLogger.e("StandardWidget", "render failed appWidgetId=$appWidgetId", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
@@ -121,7 +121,7 @@ class StandardWidget(val context: Context) {
                 views.setOnClickPendingIntent(R.id.weather_rect, weatherPIntent)
                 views.setOnClickPendingIntent(R.id.weather_sub_line_rect, weatherPIntent)
 
-                RemoteViewsBitmapBudget.applyBitmap(
+                RemoteViewsBitmapBudget.applyHotspotBitmap(
                     views,
                     R.id.weather_rect,
                     BitmapHelper.getBitmapFromView(bindingView.weatherDateLine, draw = false, width = bindingView.weatherDateLine.width, height = bindingView.weatherDateLine.height),
@@ -129,7 +129,7 @@ class StandardWidget(val context: Context) {
                     tag = "standard_weather_rect"
                 )
 
-                RemoteViewsBitmapBudget.applyBitmap(
+                RemoteViewsBitmapBudget.applyHotspotBitmap(
                     views,
                     R.id.weather_sub_line_rect,
                     BitmapHelper.getBitmapFromView(bindingView.weatherSubLine, draw = false, width = bindingView.weatherSubLine.width, height = bindingView.weatherSubLine.height),
@@ -143,7 +143,7 @@ class StandardWidget(val context: Context) {
 
 
             // Calendar
-            RemoteViewsBitmapBudget.applyBitmap(
+            RemoteViewsBitmapBudget.applyHotspotBitmap(
                 views,
                 R.id.date_rect,
                 BitmapHelper.getBitmapFromView(bindingView.date, draw = false, width = bindingView.date.width, height = bindingView.date.height),
@@ -160,8 +160,8 @@ class StandardWidget(val context: Context) {
             views.setOnClickPendingIntent(R.id.date_rect, calPIntent)
             views.setViewVisibility(R.id.first_line_rect, View.VISIBLE)
 
-            // Second row
-            RemoteViewsBitmapBudget.applyBitmap(
+            // Second row (single deduplicated hotspot reservation)
+            RemoteViewsBitmapBudget.applyHotspotBitmap(
                 views,
                 R.id.sub_line_rect,
                 BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height),
@@ -189,7 +189,7 @@ class StandardWidget(val context: Context) {
                 if (Preferences.showNextEvent && eventsCount > 1) {
 
                     // Action next event
-                    RemoteViewsBitmapBudget.applyBitmap(
+                    RemoteViewsBitmapBudget.applyHotspotBitmap(
                         views,
                         R.id.action_next_rect,
                         BitmapHelper.getBitmapFromView(bindingView.actionNext, draw = false, width = bindingView.actionNext.width, height = bindingView.actionNext.height),
@@ -211,7 +211,7 @@ class StandardWidget(val context: Context) {
                     )
 
                     // Action previous event
-                    RemoteViewsBitmapBudget.applyBitmap(
+                    RemoteViewsBitmapBudget.applyHotspotBitmap(
                         views,
                         R.id.action_previous_rect,
                         BitmapHelper.getBitmapFromView(bindingView.actionPrevious, draw = false, width = bindingView.actionPrevious.width, height = bindingView.actionPrevious.height),
@@ -251,7 +251,7 @@ class StandardWidget(val context: Context) {
 
                 // Event time difference
                 if (Preferences.showDiffTime && Calendar.getInstance().timeInMillis < nextEvent.startDate) {
-                    RemoteViewsBitmapBudget.applyBitmap(
+                    RemoteViewsBitmapBudget.applyHotspotBitmap(
                         views,
                         R.id.next_event_difference_time_rect,
                         BitmapHelper.getBitmapFromView(
@@ -297,7 +297,7 @@ class StandardWidget(val context: Context) {
                     views.setOnClickPendingIntent(R.id.sub_line_rect, pIntentDetail)
                 }
 
-                RemoteViewsBitmapBudget.applyBitmap(
+                RemoteViewsBitmapBudget.applyHotspotBitmap(
                     views,
                     R.id.next_event_rect,
                     BitmapHelper.getBitmapFromView(bindingView.nextEvent, draw = false, width = bindingView.nextEvent.width, height = bindingView.nextEvent.height),
@@ -431,14 +431,7 @@ class StandardWidget(val context: Context) {
 
 
                 if (showSomething) {
-                    RemoteViewsBitmapBudget.applyBitmap(
-                        views,
-                        R.id.sub_line_rect,
-                        BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height),
-                        budget,
-                        tag = "standard_glance_sub_line_rect"
-                    )
-
+                    // sub_line_rect bitmap already reserved above (no duplicate allocation).
                     views.setViewVisibility(R.id.first_line_rect, View.VISIBLE)
                     views.setViewVisibility(R.id.sub_line_rect, View.VISIBLE)
 

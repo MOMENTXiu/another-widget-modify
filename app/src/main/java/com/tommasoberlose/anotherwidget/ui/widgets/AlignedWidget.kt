@@ -74,10 +74,11 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
         // Clock
         views = ClockWidget(context).updateClockView(views, appWidgetId)
 
-        // Setup listener
+        // Setup listener: reserve & deduplicate transparent hotspots first, then fit body coherently (B06/I01)
         try {
             val generatedBinding = generateWidgetView(typeface) ?: return null
 
+            views = updateGridView(generatedBinding, views, appWidgetId, budget)
             RemoteViewsBitmapBudget.applyBitmap(
                 views = views,
                 viewId = R.id.bitmap_container,
@@ -85,7 +86,6 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                 budget = budget,
                 tag = "aligned_body"
             )
-            views = updateGridView(generatedBinding, views, appWidgetId, budget)
         } catch (ex: Exception) {
             DebugLogger.e("AlignedWidget", "render failed appWidgetId=$appWidgetId", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
@@ -118,7 +118,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                 views.setOnClickPendingIntent(R.id.weather_rect, weatherPIntent)
                 views.setOnClickPendingIntent(R.id.weather_sub_line_rect, weatherPIntent)
 
-                RemoteViewsBitmapBudget.applyBitmap(
+                RemoteViewsBitmapBudget.applyHotspotBitmap(
                     views,
                     R.id.weather_rect,
                     BitmapHelper.getBitmapFromView(bindingView.weatherDateLine, draw = false, width = bindingView.weatherDateLine.width, height = bindingView.weatherDateLine.height),
@@ -126,7 +126,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                     tag = "aligned_weather_rect"
                 )
 
-                RemoteViewsBitmapBudget.applyBitmap(
+                RemoteViewsBitmapBudget.applyHotspotBitmap(
                     views,
                     R.id.weather_sub_line_rect,
                     BitmapHelper.getBitmapFromView(bindingView.weatherSubLine, draw = false, width = bindingView.weatherSubLine.width, height = bindingView.weatherSubLine.height),
@@ -140,7 +140,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
 
 
             // Calendar
-            RemoteViewsBitmapBudget.applyBitmap(
+            RemoteViewsBitmapBudget.applyHotspotBitmap(
                 views,
                 R.id.date_rect,
                 BitmapHelper.getBitmapFromView(bindingView.date, draw = false, width = bindingView.date.width, height = bindingView.date.height),
@@ -177,7 +177,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                 if (Preferences.showNextEvent && eventsCount > 1) {
 
                     // Action next event
-                    RemoteViewsBitmapBudget.applyBitmap(
+                    RemoteViewsBitmapBudget.applyHotspotBitmap(
                         views,
                         R.id.action_next_rect,
                         BitmapHelper.getBitmapFromView(bindingView.actionNext, draw = false, width = bindingView.actionNext.width, height = bindingView.actionNext.height),
@@ -211,7 +211,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.next_event_rect, eventIntent)
-                RemoteViewsBitmapBudget.applyBitmap(
+                RemoteViewsBitmapBudget.applyHotspotBitmap(
                     views,
                     R.id.next_event_rect,
                     BitmapHelper.getBitmapFromView(bindingView.nextEvent, draw = false, width = bindingView.nextEvent.width, height = bindingView.nextEvent.height),
@@ -222,7 +222,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
 
                 // Event time difference
                 if (Preferences.showDiffTime && Calendar.getInstance().timeInMillis < nextEvent.startDate) {
-                    RemoteViewsBitmapBudget.applyBitmap(
+                    RemoteViewsBitmapBudget.applyHotspotBitmap(
                         views,
                         R.id.next_event_difference_time_rect,
                         BitmapHelper.getBitmapFromView(
@@ -423,7 +423,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
             }
 
             // Second row
-            RemoteViewsBitmapBudget.applyBitmap(
+            RemoteViewsBitmapBudget.applyHotspotBitmap(
                 views,
                 R.id.sub_line_rect,
                 BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height),

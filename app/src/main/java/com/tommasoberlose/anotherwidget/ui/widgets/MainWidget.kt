@@ -1,24 +1,28 @@
 package com.tommasoberlose.anotherwidget.ui.widgets
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Resources
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.viewbinding.ViewBinding
 import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.scheduling.LocationCheckWorker
+import com.tommasoberlose.anotherwidget.core.scheduling.SchedulingPolicy
+import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.*
 import com.tommasoberlose.anotherwidget.receivers.*
-import com.tommasoberlose.anotherwidget.helpers.DebugLog
 import com.tommasoberlose.anotherwidget.utils.toPixel
-import java.lang.Exception
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlin.math.min
 
 
@@ -72,10 +76,47 @@ open class MainWidget : AppWidgetProvider() {
             LocationChangeReceiver.removeUpdates(context)
             CalendarHelper.removeEventUpdatesAndroidN(context)
             LocationCheckWorker.cancel(context)
+            cancelAuxiliaryAlarms(context)
         }
     }
 
     companion object {
+
+        private const val ALARM_CLOCK_REFRESH_REQUEST_CODE = 24953
+
+        private fun cancelAuxiliaryAlarms(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+
+            // Cancel alarm-clock refresh (requestCode 24953)
+            PendingIntent.getBroadcast(
+                context,
+                ALARM_CLOCK_REFRESH_REQUEST_CODE,
+                Intent(context, UpdatesReceiver::class.java).apply { action = Actions.ACTION_ALARM_UPDATE },
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )?.let { existing ->
+                alarmManager.cancel(existing)
+                existing.cancel()
+            }
+
+            // Cancel notification timeout (requestCode 28943)
+            SchedulingPolicy.notificationTimeoutPendingIntent(context, forCancel = true)?.let { existing ->
+                alarmManager.cancel(existing)
+                existing.cancel()
+            }
+
+            // Cancel greeting alarms (requestCodes 36..39)
+            for (reqCode in 36..39) {
+                PendingIntent.getBroadcast(
+                    context,
+                    reqCode,
+                    Intent(context, UpdatesReceiver::class.java).apply { action = Actions.ACTION_UPDATE_GREETINGS },
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )?.let { existing ->
+                    alarmManager.cancel(existing)
+                    existing.cancel()
+                }
+            }
+        }
 
         fun updateWidget(context: Context, reason: String = "unspecified", flowId: String = DebugLog.newFlowId()) {
             val ids = getWidgetIds(context)
@@ -87,63 +128,145 @@ open class MainWidget : AppWidgetProvider() {
             context.sendBroadcast(IntentHelper.getWidgetUpdateIntent(context, ids, flowId))
         }
 
+        /**
+         * Renders and applies a single widget instance synchronously-on-callback, returning `true`
+         * only when `AppWidgetManager.updateAppWidget` completes successfully (B01 hook).
+         */
+        suspend fun renderWidgetNow(context: Context, appWidgetId: Int): Boolean {
+            if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return false
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            return suspendCancellableCoroutine { continuation ->
+                updateAppWidget(
+                    context = appContext,
+                    appWidgetManager = manager,
+                    appWidgetId = appWidgetId,
+                    flowId = DebugLog.newFlowId()
+                ) { succeeded ->
+                    if (continuation.isActive) {
+                        continuation.resume(succeeded)
+                    }
+                }
+            }
+        }
+
         private fun getWidgetIds(context: Context): IntArray {
             val widgetManager = AppWidgetManager.getInstance(context)
             return widgetManager.getAppWidgetIds(ComponentName(context, MainWidget::class.java)) +
                 widgetManager.getAppWidgetIds(ComponentName(context, WideWidget::class.java))
         }
 
-        internal fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager,
-                                     appWidgetId: Int, flowId: String) {
+        internal fun updateAppWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+            flowId: String,
+            onComplete: ((Boolean) -> Unit)? = null
+        ) {
             val renderStartedAt = SystemClock.elapsedRealtime()
 
             DebugLogger.d("WidgetUpdater", "update start appWidgetId=$appWidgetId flow=$flowId")
-            DebugLogger.d("WidgetUpdater",
+            DebugLogger.d(
+                "WidgetUpdater",
                 "weather appWidgetId=$appWidgetId available=${Preferences.showWeather && Preferences.weatherIcon != ""} " +
                     "condition=${Preferences.weatherIcon} temperature=${Preferences.weatherTemp} " +
                     "unit=${Preferences.weatherRealTempUnit} " +
-                    "forecastTime=${Preferences.weatherForecastTime.takeIf { it > 0 }?.let { DebugLog.timestamp(it) }}")
+                    "forecastTime=${Preferences.weatherForecastTime.takeIf { it > 0 }?.let { DebugLog.timestamp(it) }}"
+            )
 
-            val displayMetrics = Resources.getSystem().displayMetrics
-            val width = displayMetrics.widthPixels
-            val height = displayMetrics.heightPixels
-
+            val (width, height) = RemoteViewsBitmapBudget.resolveWindowBounds(context)
             val dimensions = WidgetHelper.WidgetSizeProvider(context, appWidgetManager).getWidgetsSize(appWidgetId)
             val targetWidth = min(dimensions.first - 8.toPixel(context), min(width, height) - 16.toPixel(context)).coerceAtLeast(1)
 
-            WidgetHelper.runWithCustomTypeface(context) {
-                val budget = RemoteViewsBitmapBudget(width, height)
-                val views = when (Preferences.widgetAlign) {
-                    Constants.WidgetAlign.LEFT.rawValue -> AlignedWidget(context).generateWidget(appWidgetId, targetWidth, it, budget)
-                    Constants.WidgetAlign.RIGHT.rawValue -> AlignedWidget(context, rightAligned = true).generateWidget(appWidgetId, targetWidth, it, budget)
-                    else -> StandardWidget(context).generateWidget(appWidgetId, targetWidth, it, budget)
+            WidgetHelper.runWithCustomTypeface(context) { typeface ->
+                val budget = RemoteViewsBitmapBudget.forContext(context)
+                val views = generateForAlign(context, appWidgetId, targetWidth, typeface, budget)
+                val succeeded = applyWithDegradedFallback(
+                    context = context,
+                    appWidgetManager = appWidgetManager,
+                    appWidgetId = appWidgetId,
+                    targetWidth = targetWidth,
+                    typeface = typeface,
+                    initialViews = views,
+                    initialBudget = budget,
+                    renderStartedAt = renderStartedAt
+                )
+                onComplete?.invoke(succeeded)
+            }
+        }
+
+        private fun generateForAlign(
+            context: Context,
+            appWidgetId: Int,
+            targetWidth: Int,
+            typeface: Typeface?,
+            budget: RemoteViewsBitmapBudget
+        ): RemoteViews? = when (Preferences.widgetAlign) {
+            Constants.WidgetAlign.LEFT.rawValue -> AlignedWidget(context).generateWidget(appWidgetId, targetWidth, typeface, budget)
+            Constants.WidgetAlign.RIGHT.rawValue -> AlignedWidget(context, rightAligned = true).generateWidget(appWidgetId, targetWidth, typeface, budget)
+            else -> StandardWidget(context).generateWidget(appWidgetId, targetWidth, typeface, budget)
+        }
+
+        private fun applyWithDegradedFallback(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+            targetWidth: Int,
+            typeface: Typeface?,
+            initialViews: RemoteViews?,
+            initialBudget: RemoteViewsBitmapBudget,
+            renderStartedAt: Long
+        ): Boolean {
+            if (initialViews == null) return false
+            return try {
+                DebugLogger.d(
+                    "WidgetUpdater",
+                    "apply RemoteViews appWidgetId=$appWidgetId bitmapBytes=${initialBudget.totalBytes()}/${initialBudget.maxBytes}"
+                )
+                appWidgetManager.updateAppWidget(appWidgetId, initialViews)
+                DebugLogger.d(
+                    "WidgetUpdater",
+                    "update complete appWidgetId=$appWidgetId durationMs=${SystemClock.elapsedRealtime() - renderStartedAt}"
+                )
+                true
+            } catch (ex: IllegalArgumentException) {
+                DebugLogger.e(
+                    "WidgetUpdater",
+                    "oversize RemoteViews rejected appWidgetId=$appWidgetId bitmapBytes=${initialBudget.totalBytes()}/${initialBudget.maxBytes}; retrying at half budget",
+                    ex
+                )
+                // B09: retry at half budget preserving all click intents; if still rejected, apply functional clock+refresh fallback (no loader spinner).
+                try {
+                    val halfBudget = RemoteViewsBitmapBudget.forContext(context, scaleBudgetFraction = 0.5)
+                    val degradedViews = generateForAlign(context, appWidgetId, (targetWidth / 2).coerceAtLeast(1), typeface, halfBudget)
+                    if (degradedViews != null) {
+                        appWidgetManager.updateAppWidget(appWidgetId, degradedViews)
+                        return true
+                    }
+                } catch (retryEx: Exception) {
+                    DebugLogger.e("WidgetUpdater", "half-budget retry failed appWidgetId=$appWidgetId", retryEx)
                 }
                 try {
-                    if (views != null) {
-                        DebugLogger.d(
-                            "WidgetUpdater",
-                            "apply RemoteViews appWidgetId=$appWidgetId bitmapBytes=${budget.totalBytes()}/${budget.maxBytes}"
-                        )
-                        appWidgetManager.updateAppWidget(appWidgetId, views)
-                    }
-                    DebugLogger.d(
-                        "WidgetUpdater",
-                        "update complete appWidgetId=$appWidgetId durationMs=${SystemClock.elapsedRealtime() - renderStartedAt}"
+                    val safeClockViews = ClockWidget(context).updateClockView(
+                        RemoteViews(context.packageName, R.layout.the_widget_sans),
+                        appWidgetId
                     )
-                } catch (ex: IllegalArgumentException) {
-                    DebugLogger.e(
-                        "WidgetUpdater",
-                        "oversize RemoteViews rejected appWidgetId=$appWidgetId bitmapBytes=${budget.totalBytes()}/${budget.maxBytes}",
-                        ex
+                    val refreshIntent = PendingIntent.getBroadcast(
+                        context,
+                        appWidgetId,
+                        IntentHelper.getWidgetUpdateIntent(context, intArrayOf(appWidgetId)),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    try {
-                        appWidgetManager.updateAppWidget(appWidgetId, android.widget.RemoteViews(context.packageName, R.layout.the_widget))
-                    } catch (fallbackEx: Exception) {
-                        DebugLogger.e("WidgetUpdater", "fallback RemoteViews failed appWidgetId=$appWidgetId", fallbackEx)
-                    }
-                } catch (ex: Exception) {
-                    DebugLogger.e("WidgetUpdater", "update failed appWidgetId=$appWidgetId", ex)
+                    safeClockViews.setOnClickPendingIntent(R.id.widget_shape_background, refreshIntent)
+                    appWidgetManager.updateAppWidget(appWidgetId, safeClockViews)
+                    true
+                } catch (fallbackEx: Exception) {
+                    DebugLogger.e("WidgetUpdater", "clock-only fallback failed appWidgetId=$appWidgetId", fallbackEx)
+                    false
                 }
+            } catch (ex: Exception) {
+                DebugLogger.e("WidgetUpdater", "update failed appWidgetId=$appWidgetId", ex)
+                false
             }
         }
 
@@ -156,4 +279,3 @@ open class MainWidget : AppWidgetProvider() {
         }
     }
 }
-
