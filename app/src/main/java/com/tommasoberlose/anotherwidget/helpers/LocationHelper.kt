@@ -1,5 +1,6 @@
 package com.tommasoberlose.anotherwidget.helpers
 
+import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 
@@ -39,4 +40,7 @@ object LocationHelper {
             "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
                 if (flowId.isEmpty()) "" else " flow=$flowId")
     }
+
+    /** Invalidates any in-flight weather refresh when location configuration changes. */
+    fun invalidateWeatherConfig(): Long = WeatherRefreshController.invalidateConfig()
 }

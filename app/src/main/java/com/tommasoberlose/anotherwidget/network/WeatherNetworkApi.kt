@@ -6,6 +6,7 @@ import com.chibatching.kotpref.Kotpref
 import com.google.gson.internal.LinkedTreeMap
 import com.haroldadmin.cnradapter.NetworkResponse
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.CachedWeatherForecast
@@ -30,7 +31,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withLock
 
 /** Outcome of the "test" button in the QWeather settings. */
@@ -38,10 +39,9 @@ data class QWeatherCheck(val success: Boolean, val message: String)
 
 class WeatherNetworkApi(val context: Context) {
 
-    // Serialises weather refreshes: a TTL refresh and a location_changed refresh arriving at the
-    // same moment must produce one QWeather request, not two. The re-check inside the lock turns the
-    // loser of the race into a cache hit.
-    private val refreshMutex = Mutex()
+    // Uses the shared singleton Mutex in WeatherRefreshController so concurrent callers across
+    // different WeatherNetworkApi instances serialize cleanly into a single QWeather request.
+    private val refreshMutex get() = WeatherRefreshController.sharedMutex
 
     /**
      * Advances the widget by one step.
@@ -86,14 +86,22 @@ class WeatherNetworkApi(val context: Context) {
 
         try {
             refreshMutex.withLock {
+                val capturedGeneration = WeatherRefreshController.currentGeneration()
                 var forecast = WeatherCache.load()
+                val isManualRefresh = reason == "manual_refresh"
                 val effectiveReason = LocationChangePolicy.effectiveReason(reason, forecast == null)
                 DebugLogger.d("WeatherRepository",
                     "weather update reason=$effectiveReason lat=$latitude lon=$longitude ${describeCache(forecast)} flow=$flowId")
 
                 val refreshedOverNetwork: Boolean
-                if (needsRefresh(forecast, latitude, longitude, flowId)) {
+                if (needsRefresh(forecast, latitude, longitude, flowId, isManualRefresh)) {
                     val refreshed = requestForecast(latitude, longitude, flowId, effectiveReason)
+
+                    if (WeatherRefreshController.currentGeneration() != capturedGeneration) {
+                        DebugLogger.d("WeatherRepository",
+                            "weather response discarded reason=stale_generation flow=$flowId")
+                        return
+                    }
 
                     if (refreshed != null) {
                         WeatherCache.save(refreshed)
@@ -107,6 +115,12 @@ class WeatherNetworkApi(val context: Context) {
                     }
                 } else {
                     refreshedOverNetwork = false
+                }
+
+                if (WeatherRefreshController.currentGeneration() != capturedGeneration) {
+                    DebugLogger.d("WeatherRepository",
+                        "weather display skipped reason=stale_generation flow=$flowId")
+                    return
                 }
 
                 forecast?.let { cached ->
@@ -132,10 +146,11 @@ class WeatherNetworkApi(val context: Context) {
                             "weather flow complete source=${if (refreshedOverNetwork) "network" else "cache"} reason=$effectiveReason flow=$flowId")
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (ex: Exception) {
             // A malformed response or an unreachable API host must never take the app down.
             DebugLogger.e("WeatherRepository", "weather flow failed reason=exception flow=$flowId", ex)
-            ex.printStackTrace()
             Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_generic)
             Preferences.weatherProviderLocationError = ""
         } finally {
@@ -202,9 +217,10 @@ class WeatherNetworkApi(val context: Context) {
                     QWeatherCheck(false, unexpectedErrorMessage(cause))
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (ex: Exception) {
             DebugLogger.e("QWeatherApi", "credential check failed reason=exception flow=$flowId", ex)
-            ex.printStackTrace()
             QWeatherCheck(false, context.getString(R.string.weather_provider_error_generic))
         }
     }
@@ -215,40 +231,33 @@ class WeatherNetworkApi(val context: Context) {
             ?.let { it["condition"] as? LinkedTreeMap<*, *> }
             ?.get("text") as? String
 
-    private fun needsRefresh(forecast: CachedWeatherForecast?, latitude: Double, longitude: Double, flowId: String): Boolean {
-        if (forecast == null) {
-            DebugLogger.d("WeatherCache", "miss currentLat=$latitude currentLon=$longitude flow=$flowId")
+    private fun needsRefresh(
+        forecast: CachedWeatherForecast?,
+        latitude: Double,
+        longitude: Double,
+        flowId: String,
+        isManualRefresh: Boolean = false
+    ): Boolean {
+        if (isManualRefresh) {
+            DebugLogger.d("WeatherCache", "bypass reason=manual_refresh currentLat=$latitude currentLon=$longitude flow=$flowId")
             return true
         }
-
-        val distance = WeatherCache.distanceTo(forecast, latitude, longitude)
-        if (distance > Constants.WEATHER_LOCATION_CHANGE_THRESHOLD) {
+        val shouldFetch = WeatherRefreshController.shouldFetchFromNetwork(
+            forecast = forecast,
+            latitude = latitude,
+            longitude = longitude,
+            nowMs = System.currentTimeMillis(),
+            isManualRefresh = false
+        )
+        if (!shouldFetch) {
             DebugLogger.d("WeatherCache",
-                "invalidate reason=location_changed oldLat=${forecast.latitude} oldLon=${forecast.longitude} " +
-                    "newLat=$latitude newLon=$longitude distanceMeters=${distance.toInt()} " +
-                    "thresholdMeters=${Constants.WEATHER_LOCATION_CHANGE_THRESHOLD.toInt()} flow=$flowId")
-            return true
+                "hit ageMs=${forecast?.let { WeatherCache.ageOf(it) } ?: 0L} ttlMs=${Constants.WEATHER_CACHE_TTL} " +
+                    "cachedLat=${forecast?.latitude} cachedLon=${forecast?.longitude} " +
+                    "currentLat=$latitude currentLon=$longitude entries=${forecast?.hours?.size ?: 0} flow=$flowId")
+        } else {
+            DebugLogger.d("WeatherCache", "miss_or_expired currentLat=$latitude currentLon=$longitude flow=$flowId")
         }
-
-        if (!WeatherCache.isFresh(forecast)) {
-            DebugLogger.d("WeatherCache",
-                "expired ageMs=${WeatherCache.ageOf(forecast)} ttlMs=${Constants.WEATHER_CACHE_TTL} " +
-                    "cachedLat=${forecast.latitude} cachedLon=${forecast.longitude} flow=$flowId")
-            return true
-        }
-
-        // Fresh, but it may already have run out of hours to display.
-        if (WeatherCache.selectHour(forecast) == null) {
-            DebugLogger.d("WeatherCache",
-                "refresh required reason=no_usable_hour cacheAgeMs=${WeatherCache.ageOf(forecast)} flow=$flowId")
-            return true
-        }
-
-        DebugLogger.d("WeatherCache",
-            "hit ageMs=${WeatherCache.ageOf(forecast)} ttlMs=${Constants.WEATHER_CACHE_TTL} " +
-                "cachedLat=${forecast.latitude} cachedLon=${forecast.longitude} " +
-                "currentLat=$latitude currentLon=$longitude entries=${forecast.hours.size} flow=$flowId")
-        return false
+        return shouldFetch
     }
 
     private suspend fun requestForecast(latitude: Double, longitude: Double, flowId: String, reason: String): CachedWeatherForecast? {
@@ -307,9 +316,10 @@ class WeatherNetworkApi(val context: Context) {
                     null
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (ex: Exception) {
             DebugLogger.e("QWeatherApi", "request failed reason=exception flow=$flowId", ex)
-            ex.printStackTrace()
             Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_generic)
             Preferences.weatherProviderLocationError = ""
             null

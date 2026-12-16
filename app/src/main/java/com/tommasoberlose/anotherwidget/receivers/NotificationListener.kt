@@ -10,6 +10,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.widget.Toast
 import com.google.gson.Gson
+import com.tommasoberlose.anotherwidget.core.scheduling.SchedulingPolicy
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -72,31 +73,28 @@ class NotificationListener : NotificationListenerService() {
     }
 
     private fun setTimeout(context: Context) {
-        with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-            val intent = Intent(context, UpdatesReceiver::class.java).apply {
-                action = Actions.ACTION_CLEAR_NOTIFICATION
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        SchedulingPolicy.notificationTimeoutPendingIntent(context, forCancel = true)?.let { existing ->
+            alarmManager.cancel(existing)
+            existing.cancel()
+        }
+        val timeoutPref = Constants.GlanceNotificationTimer.fromInt(Preferences.hideNotificationAfter)
+        if (timeoutPref != Constants.GlanceNotificationTimer.WHEN_DISMISSED) {
+            val delayMs = when (timeoutPref) {
+                Constants.GlanceNotificationTimer.HALF_MINUTE -> 30 * 1000L
+                Constants.GlanceNotificationTimer.ONE_MINUTE -> 60 * 1000L
+                Constants.GlanceNotificationTimer.FIVE_MINUTES -> 5 * 60 * 1000L
+                Constants.GlanceNotificationTimer.TEN_MINUTES -> 10 * 60 * 1000L
+                Constants.GlanceNotificationTimer.FIFTEEN_MINUTES -> 15 * 60 * 1000L
+                else -> 0L
             }
-            cancel(PendingIntent.getBroadcast(context, 28943, intent, PendingIntent.FLAG_IMMUTABLE))
-            val timeoutPref = Constants.GlanceNotificationTimer.fromInt(Preferences.hideNotificationAfter)
-            if (timeoutPref != Constants.GlanceNotificationTimer.WHEN_DISMISSED) {
-                setExact(
-                    AlarmManager.RTC,
-                    Calendar.getInstance().timeInMillis + when (timeoutPref) {
-                        Constants.GlanceNotificationTimer.HALF_MINUTE -> 30 * 1000
-                        Constants.GlanceNotificationTimer.ONE_MINUTE -> 60 * 1000
-                        Constants.GlanceNotificationTimer.FIVE_MINUTES -> 5 * 60 * 1000
-                        Constants.GlanceNotificationTimer.TEN_MINUTES -> 10 * 60 * 1000
-                        Constants.GlanceNotificationTimer.FIFTEEN_MINUTES -> 15 * 60 * 1000
-                        else -> 0
-                    },
-                    PendingIntent.getBroadcast(
-                        context,
-                        5,
-                        intent,
-                        PendingIntent.FLAG_IMMUTABLE
-                    )
-                )
-            }
+            val pendingIntent = SchedulingPolicy.notificationTimeoutPendingIntent(context, forCancel = false) ?: return
+            SchedulingPolicy.scheduleGuardedAlarm(
+                alarmManager = alarmManager,
+                triggerAtMillis = Calendar.getInstance().timeInMillis + delayMs,
+                pendingIntent = pendingIntent,
+                preferExact = true
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.tommasoberlose.anotherwidget.services
 
+import android.Manifest
 import android.app.job.JobInfo
 import android.app.job.JobInfo.TriggerContentUri
 import android.app.job.JobParameters
@@ -7,10 +8,11 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.os.Build
 import android.provider.CalendarContract
+import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.CalendarHelper
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
+import com.tommasoberlose.anotherwidget.utils.checkGrantedPermission
 
 
 class EventListenerJob : JobService() {
@@ -31,21 +33,25 @@ class EventListenerJob : JobService() {
     companion object {
         private const val jobId = 1005
         fun schedule(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                val componentName = ComponentName(
-                    context,
-                    EventListenerJob::class.java
-                )
-                with(context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler) {
-                    schedule(
-                        JobInfo.Builder(jobId, componentName)
-                            .addTriggerContentUri(TriggerContentUri(
+            if (!Preferences.showEvents || !context.checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
+                remove(context)
+                return
+            }
+            val componentName = ComponentName(
+                context,
+                EventListenerJob::class.java
+            )
+            with(context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler) {
+                schedule(
+                    JobInfo.Builder(jobId, componentName)
+                        .addTriggerContentUri(
+                            TriggerContentUri(
                                 CalendarContract.CONTENT_URI,
                                 TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS
-                            ))
-                            .build()
-                    )
-                }
+                            )
+                        )
+                        .build()
+                )
             }
         }
 

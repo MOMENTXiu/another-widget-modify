@@ -66,10 +66,11 @@ object WeatherCache {
         Preferences.weatherForecastCache = gson.toJson(forecast)
     }
 
-    fun ageOf(forecast: CachedWeatherForecast): Long = System.currentTimeMillis() - forecast.fetchedAt
+    fun ageOf(forecast: CachedWeatherForecast, now: Long = System.currentTimeMillis()): Long = now - forecast.fetchedAt
 
     /** Within the network TTL the cached sequence is reused as is. */
-    fun isFresh(forecast: CachedWeatherForecast): Boolean = ageOf(forecast) < Constants.WEATHER_CACHE_TTL
+    fun isFresh(forecast: CachedWeatherForecast, now: Long = System.currentTimeMillis()): Boolean =
+        ageOf(forecast, now) < Constants.WEATHER_CACHE_TTL
 
     /** metres between where the forecast was fetched and the given position. */
     fun distanceTo(forecast: CachedWeatherForecast, latitude: Double, longitude: Double): Float {

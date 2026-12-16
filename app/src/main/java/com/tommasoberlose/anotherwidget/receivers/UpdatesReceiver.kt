@@ -1,21 +1,20 @@
 package com.tommasoberlose.anotherwidget.receivers
 
 import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tommasoberlose.anotherwidget.core.scheduling.SchedulingPolicy
 import com.tommasoberlose.anotherwidget.db.EventRepository
 import com.tommasoberlose.anotherwidget.global.Actions
-import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.*
 import com.tommasoberlose.anotherwidget.models.Event
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import org.joda.time.Period
 import java.util.*
 
 
@@ -58,10 +57,16 @@ class UpdatesReceiver : BroadcastReceiver() {
             Actions.ACTION_REFRESH -> {
                 val flowId = DebugLog.newFlowId()
                 DebugLogger.d("UpdatesReceiver", "manual refresh requested flow=$flowId")
-                GlobalScope.launch(Dispatchers.IO) {
-                    CalendarHelper.updateEventList(context)
-                    MediaPlayerHelper.updatePlayingMediaInfo(context)
-                    WeatherHelper.requestLocationChangeCheck(context, trigger = "manual_refresh", flowId = flowId)
+                val pendingResult = goAsync()
+                val appContext = context.applicationContext
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        CalendarHelper.updateEventList(appContext)
+                        MediaPlayerHelper.updatePlayingMediaInfo(appContext)
+                        WeatherHelper.requestLocationChangeCheck(appContext, trigger = "manual_refresh", flowId = flowId)
+                    } finally {
+                        pendingResult.finish()
+                    }
                 }
             }
         }
@@ -72,126 +77,71 @@ class UpdatesReceiver : BroadcastReceiver() {
 
         fun setUpdates(context: Context, eventId: Long? = null) {
             val eventRepository = EventRepository(context)
-            if (eventId == null) {
-                removeUpdates(context)
+            try {
+                if (eventId == null) {
+                    removeUpdates(context)
 
-                eventRepository.getFutureEvents().forEach { event ->
-                    setEventUpdate(context, event)
+                    eventRepository.getFutureEvents().forEach { event ->
+                        setEventUpdate(context, event)
+                    }
+                } else {
+                    val event = eventRepository.getEventByEventId(eventId)
+                    if (event != null) {
+                        setEventUpdate(context, event)
+                    }
                 }
-            } else {
-                val event = eventRepository.getEventByEventId(eventId)
-                if (event != null) {
-                    setEventUpdate(context, event)
-                }
+            } finally {
+                eventRepository.close()
             }
-            eventRepository.close()
         }
 
         private fun setEventUpdate(context: Context, event: Event) {
-            with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-                val now = Calendar.getInstance().apply {
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val diff = Period(now.timeInMillis, event.startDate)
-                val limit = when (Preferences.showUntil) {
-                    0 -> 1000 * 60 * 60 * 3
-                    1 -> 1000 * 60 * 60 * 6
-                    2 -> 1000 * 60 * 60 * 12
-                    3 -> 1000 * 60 * 60 * 24
-                    4 -> 1000 * 60 * 60 * 24 * 3
-                    5 -> 1000 * 60 * 60 * 24 * 7
-                    6 -> 1000 * 60 * 30
-                    7 -> 1000 * 60 * 60
-                    else -> 1000 * 60 * 60 * 6
-                }
-                if (event.startDate <= limit) {
-                    if (event.startDate > now.timeInMillis) {
-                        // Update the widget every hour till the event
-                        if (diff.hours == 0) {
-                            var minutes = 0
-                            when (Preferences.widgetUpdateFrequency) {
-                                Constants.WidgetUpdateFrequency.DEFAULT.rawValue -> {
-                                    minutes = when {
-                                        diff.minutes > 50 -> 50
-                                        diff.minutes > 30 -> 30
-                                        diff.minutes > 15 -> 15
-                                        else -> 0
-                                    }
-                                }
-                                Constants.WidgetUpdateFrequency.HIGH.rawValue -> {
-                                    minutes = diff.minutes - (diff.minutes % 5)
-                                }
-                            }
-                            setExact(
-                                AlarmManager.RTC,
-                                if (event.startDate - minutes * 1000 * 60 > (now.timeInMillis + 120 * 1000)) event.startDate - 60 * 1000 * minutes else now.timeInMillis + 120000,
-                                PendingIntent.getBroadcast(
-                                    context,
-                                    event.eventID.toInt(),
-                                    Intent(context, UpdatesReceiver::class.java).apply {
-                                        action = Actions.ACTION_TIME_UPDATE
-                                        putExtra(EVENT_ID, event.eventID)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                )
-                            )
-                        } else {
-                            setExact(
-                                AlarmManager.RTC,
-                                event.startDate - diff.hours * 1000 * 60 * 60 + if (diff.minutes > 30) (-30) else (+30),
-                                PendingIntent.getBroadcast(
-                                    context,
-                                    event.eventID.toInt(),
-                                    Intent(context, UpdatesReceiver::class.java).apply {
-                                        action = Actions.ACTION_TIME_UPDATE
-                                        putExtra(EVENT_ID, event.eventID)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                )
-                            )
-                        }
-                    } else {
-                        // Update the widget one second after the event is finished
-                        val fireTime =
-                            if (event.endDate > now.timeInMillis + 120 * 1000) event.endDate else now.timeInMillis + 120000
-                        setExact(
-                            AlarmManager.RTC,
-                            fireTime,
-                            PendingIntent.getBroadcast(
-                                context,
-                                event.eventID.toInt(),
-                                Intent(context, UpdatesReceiver::class.java).apply {
-                                    action = Actions.ACTION_TIME_UPDATE
-                                },
-                                PendingIntent.FLAG_IMMUTABLE
-                            )
-                        )
-                    }
-                } else {
-                    setExact(
-                        AlarmManager.RTC,
-                        if (event.startDate - limit > now.timeInMillis + 120 * 1000) event.startDate - limit else now.timeInMillis + 120000,
-                        PendingIntent.getBroadcast(
-                            context,
-                            event.eventID.toInt(),
-                            Intent(context, UpdatesReceiver::class.java).apply {
-                                action = Actions.ACTION_TIME_UPDATE
-                                putExtra(EVENT_ID, event.eventID)
-                            },
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
-                    )
-                }
-            }
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val now = Calendar.getInstance().apply {
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            val plan = SchedulingPolicy.computeEventUpdateTrigger(
+                nowMillis = now,
+                eventStartMillis = event.startDate,
+                eventEndMillis = event.endDate,
+                showUntilCode = Preferences.showUntil,
+                updateFrequencyCode = Preferences.widgetUpdateFrequency
+            )
+
+            val pendingIntent = SchedulingPolicy.eventUpdatePendingIntent(
+                context = context,
+                eventId = event.eventID,
+                includeEventIdExtra = plan.includeEventIdExtra,
+                forCancel = false
+            ) ?: return
+
+            SchedulingPolicy.scheduleGuardedAlarm(
+                alarmManager = alarmManager,
+                triggerAtMillis = plan.triggerAtMillis,
+                pendingIntent = pendingIntent,
+                preferExact = false
+            )
         }
 
         fun removeUpdates(context: Context) {
-            with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-                val eventRepository = EventRepository(context)
-                eventRepository.getFutureEvents().forEach {
-                    cancel(PendingIntent.getBroadcast(context, it.eventID.toInt(), Intent(context, UpdatesReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val eventRepository = EventRepository(context)
+            try {
+                eventRepository.getFutureEvents().forEach { event ->
+                    val existing = SchedulingPolicy.eventUpdatePendingIntent(
+                        context = context,
+                        eventId = event.eventID,
+                        includeEventIdExtra = false,
+                        forCancel = true
+                    )
+                    if (existing != null) {
+                        alarmManager.cancel(existing)
+                        existing.cancel()
+                    }
                 }
+            } finally {
                 eventRepository.close()
             }
         }

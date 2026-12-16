@@ -5,6 +5,9 @@ import android.content.Context
 import android.util.Log
 import com.chibatching.kotpref.Kotpref
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
+import com.tommasoberlose.anotherwidget.core.scheduling.LocationCheckWorker
+import com.tommasoberlose.anotherwidget.core.scheduling.WeatherRefreshWorker
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
@@ -52,14 +55,28 @@ object WeatherHelper {
     }
 
     /**
-     * LocalLocationChange: has the user moved to another weather region? Scheduled hourly by
-     * LocationChangeReceiver, and also the entry for the manual refresh. The actual decision runs
-     * inside LocationService, because last-known and fresh fixes are only readable while the
-     * location-type foreground service is alive.
+     * LocalLocationChange: checks whether the user moved to another weather region.
+     *
+     * K06/K07/Target-37 fixes:
+     * - Manual location mode completely bypasses location services/workers.
+     * - Automatic mode schedules a target-37-safe [LocationCheckWorker] instead of launching an
+     *   unconditional background foreground service.
      */
     fun requestLocationChangeCheck(context: Context, trigger: String = "scheduled_location_check", flowId: String = DebugLog.newFlowId()) {
-        DebugLogger.d("LocalLocationChange", "requested trigger=$trigger flow=$flowId")
-        LocationService.requestLocationCheck(context, trigger, flowId)
+        Kotpref.init(context)
+        if (!Preferences.showWeather) {
+            DebugLogger.d("LocalLocationChange", "skipped reason=weather_disabled trigger=$trigger flow=$flowId")
+            return
+        }
+        if (LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd)) {
+            DebugLogger.d("LocalLocationChange", "bypass_location reason=manual_location trigger=$trigger flow=$flowId")
+            if (trigger == LocationService.TRIGGER_MANUAL_REFRESH) {
+                WeatherRefreshWorker.enqueueOneTime(context, trigger = "manual_refresh", flowId = flowId)
+            }
+            return
+        }
+        DebugLogger.d("LocalLocationChange", "enqueue LocationCheckWorker trigger=$trigger flow=$flowId")
+        LocationCheckWorker.enqueueOneTime(context, trigger = trigger, flowId = flowId)
     }
 
     fun removeWeather(context: Context) {

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
 import android.util.Log
+import com.tommasoberlose.anotherwidget.core.scheduling.SchedulingPolicy
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.receivers.ActivityDetectionReceiver
 import com.tommasoberlose.anotherwidget.receivers.UpdatesReceiver
@@ -40,22 +41,31 @@ object AlarmHelper {
     }
 
     private fun setTimeout(context: Context, trigger: Long) {
-        with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-            val intent = Intent(context, UpdatesReceiver::class.java).apply {
-                action = Actions.ACTION_ALARM_UPDATE
-            }
-            cancel(PendingIntent.getBroadcast(context, ALARM_UPDATE_ID, intent, PendingIntent.FLAG_IMMUTABLE))
-            setExact(
-                AlarmManager.RTC,
-                trigger,
-                PendingIntent.getBroadcast(
-                    context,
-                    ALARM_UPDATE_ID,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE
-                )
-            )
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, UpdatesReceiver::class.java).apply {
+            action = Actions.ACTION_ALARM_UPDATE
         }
+        PendingIntent.getBroadcast(
+            context,
+            ALARM_UPDATE_ID,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )?.let { existing ->
+            alarmManager.cancel(existing)
+            existing.cancel()
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            ALARM_UPDATE_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        SchedulingPolicy.scheduleGuardedAlarm(
+            alarmManager = alarmManager,
+            triggerAtMillis = trigger,
+            pendingIntent = pendingIntent,
+            preferExact = false
+        )
     }
 
     private const val ALARM_UPDATE_ID = 24953

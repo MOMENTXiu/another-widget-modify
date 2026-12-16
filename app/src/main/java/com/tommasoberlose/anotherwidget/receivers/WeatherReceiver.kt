@@ -5,14 +5,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tommasoberlose.anotherwidget.core.scheduling.WeatherRefreshWorker
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
-import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import java.util.*
 
 
@@ -33,21 +30,20 @@ class WeatherReceiver : BroadcastReceiver() {
 
             Actions.ACTION_WEATHER_UPDATE -> {
                 val flowId = DebugLog.newFlowId()
-                DebugLogger.d("WeatherReceiver", "scheduled weather refresh starting flow=$flowId")
-                GlobalScope.launch(Dispatchers.IO) {
-                    WeatherHelper.refreshWeatherData(context, flowId, trigger = "weather_ttl")
-                }
+                DebugLogger.d("WeatherReceiver", "scheduled weather refresh enqueuing worker flow=$flowId")
+                WeatherRefreshWorker.enqueueOneTime(context, trigger = "weather_ttl", flowId = flowId)
             }
         }
     }
 
     companion object {
         private const val MINUTE = 60 * 1000L
+
         fun setUpdates(context: Context) {
             removeUpdates(context)
 
             if (Preferences.showWeather) {
-                val interval = MINUTE * when (Preferences.weatherRefreshPeriod) {
+                val intervalMinutes = when (Preferences.weatherRefreshPeriod) {
                     0 -> 30
                     1 -> 60
                     2 -> 60L * 3
@@ -56,13 +52,20 @@ class WeatherReceiver : BroadcastReceiver() {
                     5 -> 60L * 24
                     else -> 60
                 }
+                val interval = MINUTE * intervalMinutes
+                WeatherRefreshWorker.schedulePeriodic(context, intervalMinutes)
                 with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-                    DebugLogger.d("WeatherReceiver", "schedule repeating weather updates intervalMs=$interval")
+                    DebugLogger.d("WeatherReceiver", "schedule inexact repeating weather updates intervalMs=$interval")
                     setRepeating(
                         AlarmManager.RTC,
-                        Calendar.getInstance().timeInMillis,
+                        Calendar.getInstance().timeInMillis + interval,
                         interval,
-                        PendingIntent.getBroadcast(context, 0, Intent(context, WeatherReceiver::class.java).apply { action = Actions.ACTION_WEATHER_UPDATE }, PendingIntent.FLAG_IMMUTABLE)
+                        PendingIntent.getBroadcast(
+                            context,
+                            0,
+                            Intent(context, WeatherReceiver::class.java).apply { action = Actions.ACTION_WEATHER_UPDATE },
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
                     )
                 }
             } else {
@@ -72,25 +75,27 @@ class WeatherReceiver : BroadcastReceiver() {
 
         fun setOneTimeUpdate(context: Context) {
             if (Preferences.showWeather) {
-                DebugLogger.d("WeatherReceiver", "schedule one time weather updates in 10/20/30 minutes")
-                listOf(10, 20, 30).forEach {
-                    with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-                        setExactAndAllowWhileIdle(
-                            AlarmManager.RTC,
-                            it * MINUTE,
-                            PendingIntent.getBroadcast(context, it, Intent(context, WeatherReceiver::class.java).apply { action = Actions.ACTION_WEATHER_UPDATE }, PendingIntent.FLAG_IMMUTABLE)
-                        )
-                    }
+                DebugLogger.d("WeatherReceiver", "schedule delayed WorkManager weather updates in 10/20/30 minutes")
+                listOf(10L, 20L, 30L).forEach { delayMinutes ->
+                    WeatherRefreshWorker.enqueueDelayed(context, delayMinutes)
                 }
             }
         }
 
         fun removeUpdates(context: Context) {
-            with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-                DebugLogger.d("WeatherReceiver", "cancel weather updates")
-                cancel(PendingIntent.getBroadcast(context, 0, Intent(context, WeatherReceiver::class.java).apply { action = Actions.ACTION_WEATHER_UPDATE }, PendingIntent.FLAG_IMMUTABLE))
-                listOf(10, 20, 30).forEach {
-                    cancel(PendingIntent.getBroadcast(context, it, Intent(context, WeatherReceiver::class.java).apply { action = Actions.ACTION_WEATHER_UPDATE }, PendingIntent.FLAG_IMMUTABLE))
+            DebugLogger.d("WeatherReceiver", "cancel weather updates")
+            WeatherRefreshWorker.cancelAll(context)
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            listOf(0, 10, 20, 30).forEach { requestCode ->
+                val existing = PendingIntent.getBroadcast(
+                    context,
+                    requestCode,
+                    Intent(context, WeatherReceiver::class.java).apply { action = Actions.ACTION_WEATHER_UPDATE },
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (existing != null) {
+                    alarmManager.cancel(existing)
+                    existing.cancel()
                 }
             }
         }
