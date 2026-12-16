@@ -1,5 +1,6 @@
 package com.tommasoberlose.anotherwidget.helpers
 
+import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 
 /**
@@ -176,4 +177,28 @@ object BackupSchema {
         text("appNotificationsFilter", { Preferences.appNotificationsFilter }, { Preferences.appNotificationsFilter = it }, 4096),
         boolean("showEventsAsGlanceProvider", { Preferences.showEventsAsGlanceProvider }, { Preferences.showEventsAsGlanceProvider = it })
     )
+
+    /**
+     * K05 modern validation schema:
+     * - Keeps [entries] untouched for frozen legacy Before contract tests (`LegacyContractTest`).
+     * - Expands `clockTextSize` to `12f..300f` (matching all Clock UI presets).
+     * - Aligns `customFont` to valid stored values `0..2` (`0` = System, `1` = Google Sans,
+     *   `2` = Downloaded), rejecting `3` (`CUSTOM_FONT_DOWNLOAD_NEW` picker action).
+     */
+    val modernEntries: List<BackupEntry<*>> = entries.map { entry ->
+        when (entry.name) {
+            "clockTextSize" -> float(
+                "clockTextSize",
+                { Preferences.clockTextSize },
+                { Preferences.clockTextSize = it }
+            ) { it in 12f..300f }
+            "customFont" -> int(
+                "customFont",
+                { Preferences.customFont },
+                { Preferences.customFont = it },
+                range(0, Constants.CUSTOM_FONT_DOWNLOADED)
+            )
+            else -> entry
+        }
+    }
 }

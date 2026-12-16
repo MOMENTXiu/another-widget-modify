@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.rules.GlanceCandidateEngine
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.receivers.UpdatesReceiver
@@ -94,16 +95,16 @@ object GreetingsHelper {
 
     fun showGreetings(): Boolean {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return hour < 9 || hour >= 19
+        return GlanceCandidateEngine.isGreetingWindowActive(hour)
     }
 
     fun getRandomString(context: Context): String {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val array = when {
-            hour in 5..8 -> context.resources.getStringArray(R.array.morning_greetings)
-            hour in 19..21 -> context.resources.getStringArray(R.array.evening_greetings)
-            hour >= 22 && hour < 5 -> context.resources.getStringArray(R.array.night_greetings)
-            else -> emptyArray()
+        val array = when (GlanceCandidateEngine.greetingBucket(hour)) {
+            GlanceCandidateEngine.GreetingBucket.MORNING -> context.resources.getStringArray(R.array.morning_greetings)
+            GlanceCandidateEngine.GreetingBucket.EVENING -> context.resources.getStringArray(R.array.evening_greetings)
+            GlanceCandidateEngine.GreetingBucket.NIGHT -> context.resources.getStringArray(R.array.night_greetings)
+            GlanceCandidateEngine.GreetingBucket.NONE -> emptyArray()
         }
         return if (array.isNotEmpty()) array[Random().nextInt(array.size)] else ""
     }

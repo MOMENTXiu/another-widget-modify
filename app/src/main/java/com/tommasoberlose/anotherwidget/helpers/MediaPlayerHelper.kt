@@ -9,6 +9,7 @@ import android.media.session.PlaybackState
 import com.chibatching.kotpref.Kotpref
 import com.chibatching.kotpref.blockingBulk
 import com.chibatching.kotpref.bulk
+import com.tommasoberlose.anotherwidget.core.rules.GlanceCandidateEngine
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.receivers.NotificationListener
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
@@ -118,13 +119,11 @@ object MediaPlayerHelper {
         }
     }
 
-    fun isMusicPlayerAccepted(appPkg: String): Boolean = Preferences.musicPlayersFilter == "" || Preferences.musicPlayersFilter.contains(appPkg)
+    fun isMusicPlayerAccepted(appPkg: String): Boolean =
+        GlanceCandidateEngine.isPackageAccepted(Preferences.musicPlayersFilter, appPkg)
 
     fun toggleMusicPlayerFilter(appPkg: String) {
-        if (Preferences.musicPlayersFilter == "" || !Preferences.musicPlayersFilter.contains(appPkg)) {
-            Preferences.musicPlayersFilter = Preferences.musicPlayersFilter.split(",").union(listOf(appPkg)).joinToString(separator = ",")
-        } else {
-            Preferences.musicPlayersFilter = Preferences.musicPlayersFilter.split(",").filter { it != appPkg }.joinToString(separator = ",")
-        }
+        Preferences.musicPlayersFilter =
+            GlanceCandidateEngine.togglePackageInFilter(Preferences.musicPlayersFilter, appPkg)
     }
 }

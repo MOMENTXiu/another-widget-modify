@@ -3,10 +3,14 @@ package com.tommasoberlose.anotherwidget
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
 import com.chibatching.kotpref.Kotpref
+import com.tommasoberlose.anotherwidget.di.AppContainer
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 
 class AWApplication : Application() {
+    lateinit var appContainer: AppContainer
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -16,24 +20,38 @@ class AWApplication : Application() {
         // Diagnostic logging (off unless the user enables Debug Mode)
         DebugLogger.init(this)
 
+        // Manual DI composition root
+        appContainer = AppContainer(this)
+        containerOrNull = appContainer
+
         // Dark theme
         AppCompatDelegate.setDefaultNightMode(Preferences.darkThemePreference)
 
-        calibrateVersions()
+        sanitizeCorruptTextSizes()
     }
 
-    private fun calibrateVersions() {
-        // 2.0 Tolerance
-        if (Preferences.clockTextSize > 50f) {
+    /**
+     * K05 fix: preserve valid user-selected large text sizes across cold starts instead of
+     * silently clamping them down; only repair non-finite or non-positive corrupt values.
+     */
+    private fun sanitizeCorruptTextSizes() {
+        if (!Preferences.clockTextSize.isFinite() || Preferences.clockTextSize <= 0f) {
             Preferences.clockTextSize = 32f
         }
-
-        if (Preferences.textMainSize > 36f) {
-            Preferences.textMainSize = 32f
+        if (!Preferences.textMainSize.isFinite() || Preferences.textMainSize <= 0f) {
+            Preferences.textMainSize = 26f
         }
-
-        if (Preferences.textSecondSize > 28f) {
-            Preferences.textSecondSize = 24f
+        if (!Preferences.textSecondSize.isFinite() || Preferences.textSecondSize <= 0f) {
+            Preferences.textSecondSize = 18f
         }
+    }
+
+    companion object {
+        @Volatile
+        var containerOrNull: AppContainer? = null
+            private set
+
+        val container: AppContainer
+            get() = checkNotNull(containerOrNull) { "AWApplication.onCreate() has not run yet" }
     }
 }

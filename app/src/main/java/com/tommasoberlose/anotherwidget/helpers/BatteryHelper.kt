@@ -3,21 +3,20 @@ package com.tommasoberlose.anotherwidget.helpers
 import android.content.Context
 import android.content.Context.BATTERY_SERVICE
 import android.os.BatteryManager
-import androidx.core.content.ContextCompat.getSystemService
 import com.tommasoberlose.anotherwidget.global.Preferences
 
-
 object BatteryHelper {
+    private const val LOW_BATTERY_THRESHOLD = 15
+
     fun updateBatteryInfo(context: Context) {
-        with(context.getSystemService(BATTERY_SERVICE) as BatteryManager) {
-            Preferences.isBatteryLevelLow = getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) <= 15
-            Preferences.isCharging = isCharging
-        }
+        val manager = context.getSystemService(BATTERY_SERVICE) as? BatteryManager ?: return
+        val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        Preferences.isBatteryLevelLow = level in 1..LOW_BATTERY_THRESHOLD
+        Preferences.isCharging = manager.isCharging
     }
 
     fun getBatteryLevel(context: Context): Int {
-        with(context.getSystemService(BATTERY_SERVICE) as BatteryManager) {
-            return getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        }
+        val manager = context.getSystemService(BATTERY_SERVICE) as? BatteryManager ?: return 0
+        return manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
 }

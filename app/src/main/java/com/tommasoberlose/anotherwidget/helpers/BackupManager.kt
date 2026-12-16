@@ -7,9 +7,11 @@ import com.chibatching.kotpref.bulk
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import com.tommasoberlose.anotherwidget.AWApplication
 import com.tommasoberlose.anotherwidget.BuildConfig
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
+import com.tommasoberlose.anotherwidget.receivers.LocationChangeReceiver
 import com.tommasoberlose.anotherwidget.receivers.WeatherReceiver
 import com.tommasoberlose.anotherwidget.ui.fragments.MainFragment
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
@@ -144,7 +146,7 @@ object BackupManager {
             ?: return ParseResult.Error(Failure.NOT_A_BACKUP)
 
         // A simple dispatch is enough for now; v1 is the only version that exists.
-        if (version > VERSION) return ParseResult.Error(Failure.UNSUPPORTED_VERSION)
+        if (version < 1 || version > VERSION) return ParseResult.Error(Failure.UNSUPPORTED_VERSION)
 
         val preferences = document.get("preferences")?.takeIf { it.isJsonObject }
             ?: return ParseResult.Error(Failure.EMPTY)
@@ -172,12 +174,36 @@ object BackupManager {
      * rather than refused, and unknown names are ignored, so a partial or newer backup still restores
      * everything it legitimately can.
      */
-    fun validate(document: Document): ValidatedBackup {
+    fun validate(document: Document): ValidatedBackup =
+        validateWithSchema(document, BackupSchema.entries, applyModernFontFallback = false)
+
+    /**
+     * K05 modern validator: accepts `clockTextSize in 12f..300f` and `customFont in 0..2`
+     * (rejecting picker action `3`), with deterministic fallback from `CUSTOM_FONT_DOWNLOADED` (2)
+     * to `CUSTOM_FONT_GOOGLE_SANS` (1) when no downloaded font file is present on this install.
+     */
+    fun validateModern(
+        document: Document,
+        hasDownloadedFontFile: () -> Boolean = { Preferences.customFontFile.isNotBlank() }
+    ): ValidatedBackup =
+        validateWithSchema(
+            document = document,
+            schema = BackupSchema.modernEntries,
+            applyModernFontFallback = true,
+            hasDownloadedFontFile = hasDownloadedFontFile
+        )
+
+    private fun validateWithSchema(
+        document: Document,
+        schema: List<BackupEntry<*>>,
+        applyModernFontFallback: Boolean,
+        hasDownloadedFontFile: () -> Boolean = { false }
+    ): ValidatedBackup {
         val writes = mutableListOf<() -> Unit>()
         val restored = mutableListOf<String>()
         val skipped = mutableListOf<String>()
 
-        BackupSchema.entries.forEach { entry ->
+        schema.forEach { entry ->
             val raw = document.preferences[entry.name]
             if (raw == null) {
                 skipped.add(entry.name)
@@ -189,7 +215,17 @@ object BackupManager {
                 // Reported by the caller; nothing at all is written for a rejected value.
                 skipped.add(entry.name)
             } else {
-                writes.add { entry.apply(accepted) }
+                val resolvedValue: Any = if (
+                    applyModernFontFallback &&
+                    entry.name == "customFont" &&
+                    accepted == Constants.CUSTOM_FONT_DOWNLOADED &&
+                    !hasDownloadedFontFile()
+                ) {
+                    Constants.CUSTOM_FONT_GOOGLE_SANS
+                } else {
+                    accepted
+                }
+                writes.add { entry.apply(resolvedValue) }
                 restored.add(entry.name)
             }
         }
@@ -225,19 +261,24 @@ object BackupManager {
     fun restore(context: Context, backup: ValidatedBackup): Boolean = try {
         backup.apply()
 
-        // The schedule and the widget follow the restored configuration.
+        AWApplication.containerOrNull?.settingsRepository?.let { repo ->
+            repo.incrementWeatherConfigGeneration()
+            repo.refreshSnapshot()
+        }
+
+        // The schedules and the widget follow the restored configuration.
         WeatherReceiver.setUpdates(context)
+        LocationChangeReceiver.setUpdates(context)
         MainWidget.updateWidget(context, "restore")
         EventBus.getDefault().post(MainFragment.UpdateUiMessageEvent())
 
-        Log.d(
-            Constants.LOG_TAG,
-            "backup restored: ${backup.restoredNames.size} settings applied, " +
-                "${backup.skippedNames.size} skipped (${backup.skippedNames.joinToString()})"
+        DebugLogger.d(
+            "BackupManager",
+            "backup restored: ${backup.restoredNames.size} settings applied, ${backup.skippedNames.size} skipped"
         )
         true
     } catch (ex: Exception) {
-        ex.printStackTrace()
+        DebugLogger.w("BackupManager", "backup restore failed: ${ex.javaClass.simpleName}")
         false
     }
 }

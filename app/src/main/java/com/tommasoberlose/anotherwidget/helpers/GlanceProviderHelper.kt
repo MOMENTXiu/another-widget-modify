@@ -2,8 +2,8 @@ package com.tommasoberlose.anotherwidget.helpers
 
 import android.Manifest
 import android.content.Context
-import android.util.Log
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.rules.GlanceCandidateEngine
 import com.tommasoberlose.anotherwidget.db.EventRepository
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -11,33 +11,16 @@ import com.tommasoberlose.anotherwidget.models.GlanceProvider
 import com.tommasoberlose.anotherwidget.utils.checkGrantedPermission
 import com.tommasoberlose.anotherwidget.utils.checkIfFitInstalled
 import java.util.ArrayList
+import java.util.Calendar
 
 object GlanceProviderHelper {
     fun getGlanceProviders(context: Context): ArrayList<Constants.GlanceProviderId> {
-        val enabledProviders = Preferences.enabledGlanceProviderOrder.split(",").filter { it != "" }
-
-        val providers = Constants.GlanceProviderId.values()
-            .filter {
-                context.checkIfFitInstalled() || it != Constants.GlanceProviderId.GOOGLE_FIT_STEPS
-            }
-            .toTypedArray()
-
-        return ArrayList(providers.filter { enabledProviders.contains(it.id) }.sortedWith(Comparator { p1, p2 ->
-            when {
-                enabledProviders.contains(p1.id) && enabledProviders.contains(p2.id) -> {
-                    enabledProviders.indexOf(p1.id).compareTo(enabledProviders.indexOf(p2.id))
-                }
-                enabledProviders.contains(p1.id) -> {
-                    -1
-                }
-                enabledProviders.contains(p2.id) -> {
-                    1
-                }
-                else -> {
-                    p1.id.compareTo(p2.id)
-                }
-            }
-        }) + providers.filter { !enabledProviders.contains(it.id) })
+        return ArrayList(
+            GlanceCandidateEngine.resolveProviderOrder(
+                savedOrderCsv = Preferences.enabledGlanceProviderOrder,
+                isFitInstalled = context.checkIfFitInstalled()
+            )
+        )
     }
 
     fun getGlanceProviderById(context: Context, providerId: Constants.GlanceProviderId): GlanceProvider? {
@@ -99,21 +82,34 @@ object GlanceProviderHelper {
 
     fun showGlanceProviders(context: Context): Boolean {
         val eventRepository = EventRepository(context)
-        BatteryHelper.updateBatteryInfo(context)
-
-        val showGlance = (eventRepository.getEventsCount() == 0 || !Preferences.showEvents || Preferences.showEventsAsGlanceProvider)
-            && (
-                (Preferences.showNotifications && ActiveNotificationsHelper.showLastNotification()) ||
-                (Preferences.showNextAlarm && AlarmHelper.getNextAlarm(context) != "") ||
-                (MediaPlayerHelper.isSomeonePlaying(context)) ||
-                (Preferences.showBatteryCharging && Preferences.isCharging || Preferences.isBatteryLevelLow) ||
-                (Preferences.customNotes.isNotEmpty()) ||
-                (Preferences.showDailySteps && Preferences.googleFitSteps > 0) ||
-                (Preferences.showGreetings && GreetingsHelper.showGreetings()) ||
-                        (Preferences.showEventsAsGlanceProvider && Preferences.showEvents && context.checkGrantedPermission(
-                            Manifest.permission.READ_CALENDAR) && eventRepository.getNextEvent() != null)
+        try {
+            BatteryHelper.updateBatteryInfo(context)
+            val hasCalendarPermission = context.checkGrantedPermission(Manifest.permission.READ_CALENDAR)
+            val hasActiveEvent = hasCalendarPermission && eventRepository.getNextEvent() != null
+            val input = GlanceCandidateEngine.GlanceInput(
+                showEvents = Preferences.showEvents,
+                showEventsAsGlanceProvider = Preferences.showEventsAsGlanceProvider,
+                hasCalendarPermission = hasCalendarPermission,
+                hasActiveEvent = hasActiveEvent,
+                showNotifications = Preferences.showNotifications,
+                hasActiveNotification = ActiveNotificationsHelper.showLastNotification(),
+                showNextAlarm = Preferences.showNextAlarm,
+                nextAlarmText = AlarmHelper.getNextAlarm(context),
+                isSomeonePlaying = MediaPlayerHelper.isSomeonePlaying(context),
+                showBatteryCharging = Preferences.showBatteryCharging,
+                isCharging = Preferences.isCharging,
+                isBatteryLevelLow = Preferences.isBatteryLevelLow,
+                customNotes = Preferences.customNotes,
+                isFitInstalled = context.checkIfFitInstalled(),
+                showDailySteps = Preferences.showDailySteps,
+                googleFitSteps = Preferences.googleFitSteps,
+                showGreetings = Preferences.showGreetings,
+                hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+                savedOrderCsv = Preferences.enabledGlanceProviderOrder
             )
-        eventRepository.close()
-        return showGlance
+            return GlanceCandidateEngine.shouldShowGlance(input)
+        } finally {
+            eventRepository.close()
+        }
     }
 }
