@@ -54,10 +54,11 @@ class ChooseApplicationActivity : AppCompatActivity() {
                         injector
                             .text(R.id.text, getString(R.string.gestures_do_nothing))
                             .image(R.id.icon, R.drawable.round_no_cell_24)
-                            .with<ImageView>(R.id.icon) {
-                                it.scaleX = 0.8f
-                                it.scaleY = 0.8f
-                                it.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimaryText), android.graphics.PorterDuff.Mode.MULTIPLY)
+                            .with<ImageView>(R.id.icon) { view ->
+                                val iconView = view as ImageView
+                                iconView.scaleX = 0.8f
+                                iconView.scaleY = 0.8f
+                                iconView.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimaryText), android.graphics.PorterDuff.Mode.MULTIPLY)
                             }
                             .clicked(R.id.item) {
                                 val resultIntent = Intent()
@@ -66,19 +67,21 @@ class ChooseApplicationActivity : AppCompatActivity() {
                                 setResult(Activity.RESULT_OK, resultIntent)
                                 finish()
                             }
-                            .with<MaterialCardView>(R.id.item) {
-                                it.strokeColor = ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DO_NOTHING_OPTION) R.color.colorAccent else R.color.cardBorder)
-                                it.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DO_NOTHING_OPTION) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
+                            .with<MaterialCardView>(R.id.item) { view ->
+                                val card = view as MaterialCardView
+                                card.strokeColor = ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DO_NOTHING_OPTION) R.color.colorAccent else R.color.cardBorder)
+                                card.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DO_NOTHING_OPTION) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
                             }
                     }
                     IntentHelper.REFRESH_WIDGET_OPTION -> {
                         injector
                             .text(R.id.text, getString(R.string.action_refresh_widget))
                             .image(R.id.icon, R.drawable.round_refresh)
-                            .with<ImageView>(R.id.icon) {
-                                it.scaleX = 0.8f
-                                it.scaleY = 0.8f
-                                it.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimaryText), android.graphics.PorterDuff.Mode.MULTIPLY)
+                            .with<ImageView>(R.id.icon) { view ->
+                                val iconView = view as ImageView
+                                iconView.scaleX = 0.8f
+                                iconView.scaleY = 0.8f
+                                iconView.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimaryText), android.graphics.PorterDuff.Mode.MULTIPLY)
                             }
                             .clicked(R.id.item) {
                                 val resultIntent = Intent()
@@ -87,19 +90,21 @@ class ChooseApplicationActivity : AppCompatActivity() {
                                 setResult(Activity.RESULT_OK, resultIntent)
                                 finish()
                             }
-                            .with<MaterialCardView>(R.id.item) {
-                                it.strokeColor = ContextCompat.getColor(this, if (selectedPackage == IntentHelper.REFRESH_WIDGET_OPTION) R.color.colorAccent else R.color.cardBorder)
-                                it.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == IntentHelper.REFRESH_WIDGET_OPTION) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
+                            .with<MaterialCardView>(R.id.item) { view ->
+                                val card = view as MaterialCardView
+                                card.strokeColor = ContextCompat.getColor(this, if (selectedPackage == IntentHelper.REFRESH_WIDGET_OPTION) R.color.colorAccent else R.color.cardBorder)
+                                card.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == IntentHelper.REFRESH_WIDGET_OPTION) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
                             }
                     }
                     else -> {
                         injector
                             .text(R.id.text, getString(R.string.default_name))
                             .image(R.id.icon, R.drawable.round_add_to_home_screen_24)
-                            .with<ImageView>(R.id.icon) {
-                                it.scaleX = 0.8f
-                                it.scaleY = 0.8f
-                                it.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimaryText), android.graphics.PorterDuff.Mode.MULTIPLY)
+                            .with<ImageView>(R.id.icon) { view ->
+                                val iconView = view as ImageView
+                                iconView.scaleX = 0.8f
+                                iconView.scaleY = 0.8f
+                                iconView.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimaryText), android.graphics.PorterDuff.Mode.MULTIPLY)
                             }
                             .clicked(R.id.item) {
                                 val resultIntent = Intent()
@@ -108,9 +113,10 @@ class ChooseApplicationActivity : AppCompatActivity() {
                                 setResult(Activity.RESULT_OK, resultIntent)
                                 finish()
                             }
-                            .with<MaterialCardView>(R.id.item) {
-                                it.strokeColor = ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DEFAULT_OPTION) R.color.colorAccent else R.color.cardBorder)
-                                it.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DEFAULT_OPTION) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
+                            .with<MaterialCardView>(R.id.item) { view ->
+                                val card = view as MaterialCardView
+                                card.strokeColor = ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DEFAULT_OPTION) R.color.colorAccent else R.color.cardBorder)
+                                card.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == IntentHelper.DEFAULT_OPTION) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
                             }
                     }
                 }
@@ -118,19 +124,20 @@ class ChooseApplicationActivity : AppCompatActivity() {
             .register<ResolveInfo>(R.layout.application_info_layout) { item, injector ->
                 injector
                     .text(R.id.text, item.loadLabel(viewModel.pm))
-                    .with<ImageView>(R.id.icon) {
+                    .with<ImageView>(R.id.icon) { view ->
                         Glide
                             .with(this)
                             .load(item.loadIcon(viewModel.pm))
                             .centerCrop()
-                            .into(it)
+                            .into(view as ImageView)
                     }
                     .clicked(R.id.item) {
                         saveApp(item)
                     }
-                    .with<MaterialCardView>(R.id.item) {
-                        it.strokeColor = ContextCompat.getColor(this, if (selectedPackage == item.activityInfo.packageName) R.color.colorAccent else R.color.cardBorder)
-                        it.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == item.activityInfo.packageName) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
+                    .with<MaterialCardView>(R.id.item) { view ->
+                        val card = view as MaterialCardView
+                        card.strokeColor = ContextCompat.getColor(this, if (selectedPackage == item.activityInfo.packageName) R.color.colorAccent else R.color.cardBorder)
+                        card.setCardBackgroundColor(ContextCompat.getColor(this, if (selectedPackage == item.activityInfo.packageName) R.color.colorAccent_op10 else R.color.colorPrimaryDark))
                     }
             }
             .attachTo(binding.listView)

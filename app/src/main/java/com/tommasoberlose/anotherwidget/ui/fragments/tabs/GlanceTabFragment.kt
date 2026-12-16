@@ -102,8 +102,8 @@ class GlanceTabFragment : Fragment() {
                 val provider = Constants.GlanceProviderId.from(item.id)!!
                 injector
                     .text(R.id.title, item.title)
-                    .with<ImageView>(R.id.icon) {
-                        it.setImageDrawable(ContextCompat.getDrawable(requireContext(), item.icon))
+                    .with<ImageView>(R.id.icon) { view ->
+                        (view as ImageView).setImageDrawable(ContextCompat.getDrawable(requireContext(), item.icon))
                     }
                     .clicked(R.id.item) {
                         if (provider == Constants.GlanceProviderId.CUSTOM_INFO) {

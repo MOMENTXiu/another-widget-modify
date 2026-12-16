@@ -41,12 +41,12 @@ class AppNotificationsFilterActivity : AppCompatActivity() {
             .register<ResolveInfo>(R.layout.application_info_layout) { item, injector ->
                 injector
                     .text(R.id.text, item.loadLabel(viewModel.pm))
-                    .with<ImageView>(R.id.icon) {
+                    .with<ImageView>(R.id.icon) { view ->
                         Glide
                             .with(this)
                             .load(item.loadIcon(viewModel.pm))
                             .centerCrop()
-                            .into(it)
+                            .into(view as ImageView)
                     }
                     .visible(R.id.checkBox)
                     .clicked(R.id.item) {

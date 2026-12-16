@@ -55,7 +55,7 @@ class LocationChangeReceiver : BroadcastReceiver() {
                             context,
                             0,
                             Intent(context, LocationChangeReceiver::class.java).apply { action = Actions.ACTION_LOCATION_CHANGE },
-                            0
+                            PendingIntent.FLAG_IMMUTABLE
                         )
                     )
                 }
@@ -72,7 +72,7 @@ class LocationChangeReceiver : BroadcastReceiver() {
                         context,
                         0,
                         Intent(context, LocationChangeReceiver::class.java).apply { action = Actions.ACTION_LOCATION_CHANGE },
-                        0
+                        PendingIntent.FLAG_IMMUTABLE
                     )
                 )
             }

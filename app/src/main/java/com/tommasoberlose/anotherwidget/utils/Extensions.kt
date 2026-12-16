@@ -224,7 +224,7 @@ fun String.getCapWordString(): String {
         var newText = ""
         for (t: String in ar) {
             newText += " "
-            newText += t.substring(0, 1).toUpperCase(Locale.getDefault())
+            newText += t.substring(0, 1).uppercase(Locale.getDefault())
             newText += t.substring(1)
         }
         newText.substring(1)
@@ -251,8 +251,9 @@ fun Intent.isDefaultSet(context: Context): Boolean {
     }
 }
 
-fun Locale.isMetric(): Boolean {
-    return when (country.toUpperCase(this)) {
+fun Locale?.isMetric(): Boolean {
+    val locale = this ?: Locale.getDefault()
+    return when (locale.country.uppercase(locale)) {
         "US", "LR", "MM", "GB" -> false
         else -> true
     }

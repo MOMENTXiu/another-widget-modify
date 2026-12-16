@@ -75,12 +75,9 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         }
     }
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-
-        if (intent != null) {
-            controlExtras(intent)
-        }
+        controlExtras(intent)
     }
 
     private fun controlExtras(intent: Intent) {

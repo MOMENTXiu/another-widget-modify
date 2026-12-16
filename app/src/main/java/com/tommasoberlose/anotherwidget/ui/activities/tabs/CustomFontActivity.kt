@@ -63,7 +63,8 @@ class CustomFontActivity : AppCompatActivity() {
             .register<String>(R.layout.list_item) { item, injector ->
                 injector
                     .text(R.id.text, item)
-                    .with<TextView>(R.id.text) {
+                    .with<TextView>(R.id.text) { view ->
+                        val textView = view as TextView
                         val googleSans: Typeface = when (Preferences.customFontVariant) {
                             "100" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_thin.ttf")
                             "200" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_light.ttf")
@@ -72,7 +73,7 @@ class CustomFontActivity : AppCompatActivity() {
                             "800" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_black.ttf")
                             else -> Typeface.createFromAsset(this.assets, "fonts/google_sans_regular.ttf")
                         }
-                        it.typeface = googleSans
+                        textView.typeface = googleSans
                     }
 
                 injector.clicked(R.id.text) {
@@ -88,7 +89,8 @@ class CustomFontActivity : AppCompatActivity() {
             .register<Font>(R.layout.list_item) { item, injector ->
                 injector
                     .text(R.id.text, item.fontFamily)
-                    .with<TextView>(R.id.text) {
+                    .with<TextView>(R.id.text) { view ->
+                        val textView = view as TextView
                         val request = FontRequest(
                             "com.google.android.gms.fonts",
                             "com.google.android.gms",
@@ -99,18 +101,18 @@ class CustomFontActivity : AppCompatActivity() {
 
                         val callback = object : FontsContractCompat.FontRequestCallback() {
                             override fun onTypefaceRetrieved(typeface: Typeface) {
-                                it.typeface = typeface
-                                it.isVisible = true
+                                textView.typeface = typeface
+                                textView.isVisible = true
 
-                                it.measure(
+                                textView.measure(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.WRAP_CONTENT
                                 )
                             }
 
                             override fun onTypefaceRequestFailed(reason: Int) {
-                                it.isVisible = false
-                                it.layoutParams = it.layoutParams.apply {
+                                textView.isVisible = false
+                                textView.layoutParams = textView.layoutParams.apply {
                                     height = 0
                                 }
                             }

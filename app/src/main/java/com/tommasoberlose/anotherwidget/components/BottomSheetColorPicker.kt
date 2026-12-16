@@ -110,22 +110,24 @@ class BottomSheetColorPicker(
             adapter
                 .register<Int>(R.layout.color_picker_menu_item) { item, injector ->
                     injector
-                        .with<MaterialCardView>(R.id.color) {
-                            it.setCardBackgroundColor(ColorStateList.valueOf(item))
-                            it.strokeWidth = if ((colors.indexOf(item) == 0 && !context.isDarkTheme()) || (colors.indexOf(item) == 10 && context.isDarkTheme())) 2 else 0
+                        .with<MaterialCardView>(R.id.color) { view ->
+                            val card = view as MaterialCardView
+                            card.setCardBackgroundColor(ColorStateList.valueOf(item))
+                            card.strokeWidth = if ((colors.indexOf(item) == 0 && !context.isDarkTheme()) || (colors.indexOf(item) == 10 && context.isDarkTheme())) 2 else 0
                         }
-                        .with<AppCompatImageView>(R.id.check) {
+                        .with<AppCompatImageView>(R.id.check) { view ->
+                            val checkView = view as AppCompatImageView
                             if (getSelected?.invoke() == item) {
-                                it.setColorFilter(
+                                checkView.setColorFilter(
                                     ContextCompat.getColor(
                                         context,
                                         if (item.isColorDark()) android.R.color.white else android.R.color.black
                                     ),
                                     android.graphics.PorterDuff.Mode.MULTIPLY
                                 )
-                                it.isVisible = true
+                                checkView.isVisible = true
                             } else {
-                                it.isVisible = false
+                                checkView.isVisible = false
                             }
                         }
                         .clicked(R.id.color) {
