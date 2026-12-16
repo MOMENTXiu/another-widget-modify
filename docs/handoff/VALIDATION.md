@@ -15,7 +15,7 @@
 | Release | KNOWN_FAILURE | lintVitalRelease 的 48 个 Fatal 仍阻断，--continue 得到 75d47b62… unsigned，仅供检查。没有发布包 |
 | ZIP 与 ELF | KNOWN_FAILURE | 工作区及隔离 Debug 13/16 ZIP 不合格，Release 8/16。三个 APK 各 15/16 ELF 文件、46/48 LOAD 不合格。详见 [native](../../baseline/native.json) |
 | 策略负控 | PASS | 6 个独立脚本测试覆盖同数替换、漏 ABI、已有测试跳过、阈值、颜色与 Modern 禁止继承。对真实 Debug 运行 inspect_apk，legacy 明示两项 KNOWN_FAILURE，modern 两项 REGRESSION 且退出 1 |
-| CI 定义 | PASS | 本地 actionlint、shellcheck、脚本与隔离 host 执行。GitHub Runner 实际运行另列 NOT_VERIFIED |
+| CI 定义 | PASS | 本地 actionlint、shellcheck、脚本与隔离 host 执行。首轮远端运行 49715949332 暴露 sdkmanager PATH 缺陷，已改为绝对定位工具，复跑结果见下文 |
 
 [host-report](../../baseline/host-report.json) 中设备未执行指 host 作业本身。实际设备证据单列。无获准的生产改动，观察到的历史问题未改。此次没有发现超出已登记的主机失败。
 
@@ -49,3 +49,7 @@
 - 设备重启、长期 Doze、实际天气与日历提供器、自动定位跨区域、媒体、Fit、支付、动态色及全部无障碍组合。
 - 正式签名升级、真实历史库或跨 schema、新版 target 37、无兼容模式的 16 KB 原生合规、RELRO、最终发行包。
 - GitHub Actions 云端、Linux x86_64 AVD、分支保护和外部独立审查。已连接的个人设备未执行运行测试。
+
+## 首次远端 CI 复核
+
+[运行 49715949332](https://github.com/MOMENTXiu/another-widget-modify/actions/runs/49715949332) 的证据与门禁步骤通过，三个任务随后均在 `sdkmanager: command not found` 处终止，尚未执行构建和设备测试。托管 Ubuntu 24.04 已提供 Android SDK，但没有把命令行工具加入 PATH。本轮仅修改工作流，以 ANDROID_HOME 定位 sdkmanager 和 avdmanager，未改变测试断言、Legacy 失败集合或生产代码。该链接记录修复前的失败，最新云端结论以修复后提交对应的运行及交付说明为准。

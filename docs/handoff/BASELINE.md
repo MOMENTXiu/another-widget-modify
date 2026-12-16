@@ -32,4 +32,4 @@ python3 qa/check.py --policy legacy
 
 ## CI 分层
 
-[quality.yml](../../.github/workflows/quality.yml) 在 PR、main push、手动和每周 UTC 周三 19:32 运行 host。main、手动和定时另起 36、37.0 x86_64 AOSP 一次性模拟器，分别构建 Before 和测试控制升级版。设备步骤不与 host 共用输出目录。工件保留 14 天，包含合成 Debug、test、unsigned APK 和报告。16 KB 镜像、HyperOS、重启和用户交互按 [设备 SOP](DEVICE_SOP.md) 执行。Phase 0.5 收尾已获授权推送 origin/main。远端 Runner 是否可用、分支保护和强制评审仍待确认，不能以本地结果替代云端验证。合并前需维护者在远端要求 host 和独立评审。
+[quality.yml](../../.github/workflows/quality.yml) 在 PR、main push、手动和每周 UTC 周三 19:32 运行 host。main、手动和定时另起 36、37.0 x86_64 AOSP 一次性模拟器，分别构建 Before 和测试控制升级版。设备步骤不与 host 共用输出目录。工件保留 14 天，包含合成 Debug、test、unsigned APK 和报告。16 KB 镜像、HyperOS、重启和用户交互按 [设备 SOP](DEVICE_SOP.md) 执行。Phase 0.5 收尾已获授权推送 origin/main。[首次远端运行](https://github.com/MOMENTXiu/another-widget-modify/actions/runs/49715949332) 在工具 PATH 处失败，已用绝对路径定位 SDK 工具。远端完整构建和设备结果仍须按修复后运行记录，分支保护与强制评审尚未配置。合并前需维护者在远端要求 host 和独立评审。
