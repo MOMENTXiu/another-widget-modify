@@ -38,7 +38,12 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
-    fun generateWidget(appWidgetId: Int, w: Int, typeface: Typeface? = null): RemoteViews? {
+    fun generateWidget(
+        appWidgetId: Int,
+        w: Int,
+        typeface: Typeface? = null,
+        budget: RemoteViewsBitmapBudget = RemoteViewsBitmapBudget.fromSystemDisplay()
+    ): RemoteViews? {
 
         var views = RemoteViews(context.packageName, if (!rightAligned) R.layout.left_aligned_widget_sans else R.layout.right_aligned_widget_sans)
 
@@ -62,7 +67,7 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
             )
             views.setOnClickPendingIntent(R.id.widget_shape_background, refreshIntent)
         } catch (ex: Exception) {
-            ex.printStackTrace()
+            DebugLogger.e("AlignedWidget", "background setup failed appWidgetId=$appWidgetId", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
         }
 
@@ -73,20 +78,28 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
         try {
             val generatedBinding = generateWidgetView(typeface) ?: return null
 
-            views.setImageViewBitmap(
-                R.id.bitmap_container,
-                BitmapHelper.getBitmapFromView(generatedBinding.root, width = w)
+            RemoteViewsBitmapBudget.applyBitmap(
+                views = views,
+                viewId = R.id.bitmap_container,
+                bitmap = BitmapHelper.getBitmapFromView(generatedBinding.root, width = w),
+                budget = budget,
+                tag = "aligned_body"
             )
-            views = updateGridView(generatedBinding, views, appWidgetId)
+            views = updateGridView(generatedBinding, views, appWidgetId, budget)
         } catch (ex: Exception) {
-            ex.printStackTrace()
+            DebugLogger.e("AlignedWidget", "render failed appWidgetId=$appWidgetId", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
         }
 
         return views
     }
 
-    private fun updateGridView(bindingView: LeftAlignedWidgetBinding, views: RemoteViews, widgetID: Int): RemoteViews {
+    private fun updateGridView(
+        bindingView: LeftAlignedWidgetBinding,
+        views: RemoteViews,
+        widgetID: Int,
+        budget: RemoteViewsBitmapBudget = RemoteViewsBitmapBudget.fromSystemDisplay()
+    ): RemoteViews {
         try {
             val eventRepository = EventRepository(context)
             val nextEvent = eventRepository.getNextEvent()
@@ -105,14 +118,20 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                 views.setOnClickPendingIntent(R.id.weather_rect, weatherPIntent)
                 views.setOnClickPendingIntent(R.id.weather_sub_line_rect, weatherPIntent)
 
-                views.setImageViewBitmap(
+                RemoteViewsBitmapBudget.applyBitmap(
+                    views,
                     R.id.weather_rect,
-                    BitmapHelper.getBitmapFromView(bindingView.weatherDateLine, draw = false, width = bindingView.weatherDateLine.width, height = bindingView.weatherDateLine.height)
+                    BitmapHelper.getBitmapFromView(bindingView.weatherDateLine, draw = false, width = bindingView.weatherDateLine.width, height = bindingView.weatherDateLine.height),
+                    budget,
+                    tag = "aligned_weather_rect"
                 )
 
-                views.setImageViewBitmap(
+                RemoteViewsBitmapBudget.applyBitmap(
+                    views,
                     R.id.weather_sub_line_rect,
-                    BitmapHelper.getBitmapFromView(bindingView.weatherSubLine, draw = false, width = bindingView.weatherSubLine.width, height = bindingView.weatherSubLine.height)
+                    BitmapHelper.getBitmapFromView(bindingView.weatherSubLine, draw = false, width = bindingView.weatherSubLine.width, height = bindingView.weatherSubLine.height),
+                    budget,
+                    tag = "aligned_weather_sub_rect"
                 )
             } else {
                 views.setViewVisibility(R.id.weather_rect, View.GONE)
@@ -121,9 +140,12 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
 
 
             // Calendar
-            views.setImageViewBitmap(
+            RemoteViewsBitmapBudget.applyBitmap(
+                views,
                 R.id.date_rect,
-                BitmapHelper.getBitmapFromView(bindingView.date, draw = false, width = bindingView.date.width, height = bindingView.date.height)
+                BitmapHelper.getBitmapFromView(bindingView.date, draw = false, width = bindingView.date.width, height = bindingView.date.height),
+                budget,
+                tag = "aligned_date_rect"
             )
 
             val calPIntent = PendingIntent.getActivity(
@@ -155,9 +177,12 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                 if (Preferences.showNextEvent && eventsCount > 1) {
 
                     // Action next event
-                    views.setImageViewBitmap(
+                    RemoteViewsBitmapBudget.applyBitmap(
+                        views,
                         R.id.action_next_rect,
-                        BitmapHelper.getBitmapFromView(bindingView.actionNext, draw = false, width = bindingView.actionNext.width, height = bindingView.actionNext.height)
+                        BitmapHelper.getBitmapFromView(bindingView.actionNext, draw = false, width = bindingView.actionNext.width, height = bindingView.actionNext.height),
+                        budget,
+                        tag = "aligned_action_next_rect"
                     )
                     views.setViewVisibility(R.id.action_next_rect, View.VISIBLE)
                     views.setOnClickPendingIntent(
@@ -186,22 +211,28 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.next_event_rect, eventIntent)
-                views.setImageViewBitmap(
+                RemoteViewsBitmapBudget.applyBitmap(
+                    views,
                     R.id.next_event_rect,
-                    BitmapHelper.getBitmapFromView(bindingView.nextEvent, draw = false, width = bindingView.nextEvent.width, height = bindingView.nextEvent.height)
+                    BitmapHelper.getBitmapFromView(bindingView.nextEvent, draw = false, width = bindingView.nextEvent.width, height = bindingView.nextEvent.height),
+                    budget,
+                    tag = "aligned_next_event_rect"
                 )
                 views.setViewVisibility(R.id.next_event_rect, View.VISIBLE)
 
                 // Event time difference
                 if (Preferences.showDiffTime && Calendar.getInstance().timeInMillis < nextEvent.startDate) {
-                    views.setImageViewBitmap(
+                    RemoteViewsBitmapBudget.applyBitmap(
+                        views,
                         R.id.next_event_difference_time_rect,
                         BitmapHelper.getBitmapFromView(
                             bindingView.nextEventDifferenceTime,
                             draw = false,
                             width = bindingView.nextEventDifferenceTime.width,
                             height = bindingView.nextEventDifferenceTime.height
-                        )
+                        ),
+                        budget,
+                        tag = "aligned_diff_time_rect"
                     )
 
                     views.setOnClickPendingIntent(R.id.next_event_difference_time_rect, eventIntent)
@@ -392,12 +423,15 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
             }
 
             // Second row
-            views.setImageViewBitmap(
+            RemoteViewsBitmapBudget.applyBitmap(
+                views,
                 R.id.sub_line_rect,
-                BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height)
+                BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height),
+                budget,
+                tag = "aligned_sub_line_rect"
             )
         } catch (ex: Exception) {
-            ex.printStackTrace()
+            DebugLogger.e("AlignedWidget", "updateGridView failed widgetID=$widgetID", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
         }
 

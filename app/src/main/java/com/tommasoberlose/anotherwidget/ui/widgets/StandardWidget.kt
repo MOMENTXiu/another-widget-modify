@@ -41,7 +41,12 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 class StandardWidget(val context: Context) {
-    fun generateWidget(appWidgetId: Int, w: Int, typeface: Typeface? = null): RemoteViews? {
+    fun generateWidget(
+        appWidgetId: Int,
+        w: Int,
+        typeface: Typeface? = null,
+        budget: RemoteViewsBitmapBudget = RemoteViewsBitmapBudget.fromSystemDisplay()
+    ): RemoteViews? {
 
         var views = RemoteViews(context.packageName, R.layout.the_widget_sans)
 
@@ -65,7 +70,7 @@ class StandardWidget(val context: Context) {
             )
             views.setOnClickPendingIntent(R.id.widget_shape_background, refreshIntent)
         } catch (ex: Exception) {
-            ex.printStackTrace()
+            DebugLogger.e("StandardWidget", "background setup failed appWidgetId=$appWidgetId", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
         }
 
@@ -76,20 +81,28 @@ class StandardWidget(val context: Context) {
         try {
             val generatedBinding = generateWidgetView(typeface) ?: return null
 
-            views.setImageViewBitmap(
-                R.id.bitmap_container,
-                BitmapHelper.getBitmapFromView(generatedBinding.root, width = w)
+            RemoteViewsBitmapBudget.applyBitmap(
+                views = views,
+                viewId = R.id.bitmap_container,
+                bitmap = BitmapHelper.getBitmapFromView(generatedBinding.root, width = w),
+                budget = budget,
+                tag = "standard_body"
             )
-            views = updateGridView(generatedBinding, views, appWidgetId)
+            views = updateGridView(generatedBinding, views, appWidgetId, budget)
         } catch (ex: Exception) {
-            ex.printStackTrace()
+            DebugLogger.e("StandardWidget", "render failed appWidgetId=$appWidgetId", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
         }
 
         return views
     }
 
-    private fun updateGridView(bindingView: TheWidgetBinding, views: RemoteViews, widgetID: Int): RemoteViews {
+    private fun updateGridView(
+        bindingView: TheWidgetBinding,
+        views: RemoteViews,
+        widgetID: Int,
+        budget: RemoteViewsBitmapBudget = RemoteViewsBitmapBudget.fromSystemDisplay()
+    ): RemoteViews {
         try {
             val eventRepository = EventRepository(context)
             val nextEvent = eventRepository.getNextEvent()
@@ -108,14 +121,20 @@ class StandardWidget(val context: Context) {
                 views.setOnClickPendingIntent(R.id.weather_rect, weatherPIntent)
                 views.setOnClickPendingIntent(R.id.weather_sub_line_rect, weatherPIntent)
 
-                views.setImageViewBitmap(
+                RemoteViewsBitmapBudget.applyBitmap(
+                    views,
                     R.id.weather_rect,
-                    BitmapHelper.getBitmapFromView(bindingView.weatherDateLine, draw = false, width = bindingView.weatherDateLine.width, height = bindingView.weatherDateLine.height)
+                    BitmapHelper.getBitmapFromView(bindingView.weatherDateLine, draw = false, width = bindingView.weatherDateLine.width, height = bindingView.weatherDateLine.height),
+                    budget,
+                    tag = "standard_weather_rect"
                 )
 
-                views.setImageViewBitmap(
+                RemoteViewsBitmapBudget.applyBitmap(
+                    views,
                     R.id.weather_sub_line_rect,
-                    BitmapHelper.getBitmapFromView(bindingView.weatherSubLine, draw = false, width = bindingView.weatherSubLine.width, height = bindingView.weatherSubLine.height)
+                    BitmapHelper.getBitmapFromView(bindingView.weatherSubLine, draw = false, width = bindingView.weatherSubLine.width, height = bindingView.weatherSubLine.height),
+                    budget,
+                    tag = "standard_weather_sub_rect"
                 )
             } else {
                 views.setViewVisibility(R.id.weather_rect, View.GONE)
@@ -124,9 +143,12 @@ class StandardWidget(val context: Context) {
 
 
             // Calendar
-            views.setImageViewBitmap(
+            RemoteViewsBitmapBudget.applyBitmap(
+                views,
                 R.id.date_rect,
-                BitmapHelper.getBitmapFromView(bindingView.date, draw = false, width = bindingView.date.width, height = bindingView.date.height)
+                BitmapHelper.getBitmapFromView(bindingView.date, draw = false, width = bindingView.date.width, height = bindingView.date.height),
+                budget,
+                tag = "standard_date_rect"
             )
 
             val calPIntent = PendingIntent.getActivity(
@@ -139,9 +161,12 @@ class StandardWidget(val context: Context) {
             views.setViewVisibility(R.id.first_line_rect, View.VISIBLE)
 
             // Second row
-            views.setImageViewBitmap(
+            RemoteViewsBitmapBudget.applyBitmap(
+                views,
                 R.id.sub_line_rect,
-                BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height)
+                BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height),
+                budget,
+                tag = "standard_sub_line_rect"
             )
 
             val nextAlarm = AlarmHelper.getNextAlarm(context)
@@ -164,9 +189,12 @@ class StandardWidget(val context: Context) {
                 if (Preferences.showNextEvent && eventsCount > 1) {
 
                     // Action next event
-                    views.setImageViewBitmap(
+                    RemoteViewsBitmapBudget.applyBitmap(
+                        views,
                         R.id.action_next_rect,
-                        BitmapHelper.getBitmapFromView(bindingView.actionNext, draw = false, width = bindingView.actionNext.width, height = bindingView.actionNext.height)
+                        BitmapHelper.getBitmapFromView(bindingView.actionNext, draw = false, width = bindingView.actionNext.width, height = bindingView.actionNext.height),
+                        budget,
+                        tag = "standard_action_next_rect"
                     )
                     views.setViewVisibility(R.id.action_next_rect, View.VISIBLE)
                     views.setOnClickPendingIntent(
@@ -183,9 +211,12 @@ class StandardWidget(val context: Context) {
                     )
 
                     // Action previous event
-                    views.setImageViewBitmap(
+                    RemoteViewsBitmapBudget.applyBitmap(
+                        views,
                         R.id.action_previous_rect,
-                        BitmapHelper.getBitmapFromView(bindingView.actionPrevious, draw = false, width = bindingView.actionPrevious.width, height = bindingView.actionPrevious.height)
+                        BitmapHelper.getBitmapFromView(bindingView.actionPrevious, draw = false, width = bindingView.actionPrevious.width, height = bindingView.actionPrevious.height),
+                        budget,
+                        tag = "standard_action_prev_rect"
                     )
                     views.setViewVisibility(R.id.action_previous_rect, View.VISIBLE)
                     views.setOnClickPendingIntent(
@@ -220,14 +251,17 @@ class StandardWidget(val context: Context) {
 
                 // Event time difference
                 if (Preferences.showDiffTime && Calendar.getInstance().timeInMillis < nextEvent.startDate) {
-                    views.setImageViewBitmap(
+                    RemoteViewsBitmapBudget.applyBitmap(
+                        views,
                         R.id.next_event_difference_time_rect,
                         BitmapHelper.getBitmapFromView(
                             bindingView.nextEventDifferenceTime,
                             draw = false,
                             width = bindingView.nextEventDifferenceTime.width,
                             height = bindingView.nextEventDifferenceTime.height
-                        )
+                        ),
+                        budget,
+                        tag = "standard_diff_time_rect"
                     )
 
                     views.setOnClickPendingIntent(R.id.next_event_difference_time_rect, eventIntent)
@@ -263,9 +297,12 @@ class StandardWidget(val context: Context) {
                     views.setOnClickPendingIntent(R.id.sub_line_rect, pIntentDetail)
                 }
 
-                views.setImageViewBitmap(
+                RemoteViewsBitmapBudget.applyBitmap(
+                    views,
                     R.id.next_event_rect,
-                    BitmapHelper.getBitmapFromView(bindingView.nextEvent, draw = false, width = bindingView.nextEvent.width, height = bindingView.nextEvent.height)
+                    BitmapHelper.getBitmapFromView(bindingView.nextEvent, draw = false, width = bindingView.nextEvent.width, height = bindingView.nextEvent.height),
+                    budget,
+                    tag = "standard_next_event_rect"
                 )
                 views.setViewVisibility(R.id.calendar_layout_rect, View.VISIBLE)
                 views.setViewVisibility(R.id.sub_line_rect, View.VISIBLE)
@@ -394,9 +431,12 @@ class StandardWidget(val context: Context) {
 
 
                 if (showSomething) {
-                    views.setImageViewBitmap(
+                    RemoteViewsBitmapBudget.applyBitmap(
+                        views,
                         R.id.sub_line_rect,
-                        BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height)
+                        BitmapHelper.getBitmapFromView(bindingView.subLine, draw = false, width = bindingView.subLine.width, height = bindingView.subLine.height),
+                        budget,
+                        tag = "standard_glance_sub_line_rect"
                     )
 
                     views.setViewVisibility(R.id.first_line_rect, View.VISIBLE)

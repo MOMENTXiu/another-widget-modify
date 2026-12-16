@@ -10,6 +10,7 @@ import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.ColorHelper
+import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 import com.tommasoberlose.anotherwidget.helpers.IntentHelper
 import com.tommasoberlose.anotherwidget.receivers.CrashlyticsReceiver
 import com.tommasoberlose.anotherwidget.utils.isDarkTheme
@@ -100,7 +101,7 @@ class ClockWidget(val context: Context) {
                 }
             }
         } catch (ex: Exception) {
-            ex.printStackTrace()
+            DebugLogger.e("ClockWidget", "updateClockView failed widgetID=$widgetID", ex)
             CrashlyticsReceiver.sendCrash(context, ex)
         }
 

@@ -10,6 +10,8 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.viewbinding.ViewBinding
+import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.scheduling.LocationCheckWorker
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.*
@@ -68,6 +70,8 @@ open class MainWidget : AppWidgetProvider() {
             UpdatesReceiver.removeUpdates(context)
             WeatherReceiver.removeUpdates(context)
             LocationChangeReceiver.removeUpdates(context)
+            CalendarHelper.removeEventUpdatesAndroidN(context)
+            LocationCheckWorker.cancel(context)
         }
     }
 
@@ -105,23 +109,40 @@ open class MainWidget : AppWidgetProvider() {
             val height = displayMetrics.heightPixels
 
             val dimensions = WidgetHelper.WidgetSizeProvider(context, appWidgetManager).getWidgetsSize(appWidgetId)
+            val targetWidth = min(dimensions.first - 8.toPixel(context), min(width, height) - 16.toPixel(context)).coerceAtLeast(1)
 
             WidgetHelper.runWithCustomTypeface(context) {
+                val budget = RemoteViewsBitmapBudget(width, height)
                 val views = when (Preferences.widgetAlign) {
-                    Constants.WidgetAlign.LEFT.rawValue -> AlignedWidget(context).generateWidget(appWidgetId, min(dimensions.first - 8.toPixel(context), min(width, height) - 16.toPixel(context)), it)
-                    Constants.WidgetAlign.RIGHT.rawValue -> AlignedWidget(context, rightAligned = true).generateWidget(appWidgetId, min(dimensions.first - 8.toPixel(context), min(width, height) - 16.toPixel(context)), it)
-                    else -> StandardWidget(context).generateWidget(appWidgetId, min(dimensions.first - 8.toPixel(context), min(width, height) - 16.toPixel(context)), it)
+                    Constants.WidgetAlign.LEFT.rawValue -> AlignedWidget(context).generateWidget(appWidgetId, targetWidth, it, budget)
+                    Constants.WidgetAlign.RIGHT.rawValue -> AlignedWidget(context, rightAligned = true).generateWidget(appWidgetId, targetWidth, it, budget)
+                    else -> StandardWidget(context).generateWidget(appWidgetId, targetWidth, it, budget)
                 }
                 try {
                     if (views != null) {
-                        DebugLogger.d("WidgetUpdater", "apply RemoteViews appWidgetId=$appWidgetId")
+                        DebugLogger.d(
+                            "WidgetUpdater",
+                            "apply RemoteViews appWidgetId=$appWidgetId bitmapBytes=${budget.totalBytes()}/${budget.maxBytes}"
+                        )
                         appWidgetManager.updateAppWidget(appWidgetId, views)
                     }
-                    DebugLogger.d("WidgetUpdater",
-                        "update complete appWidgetId=$appWidgetId durationMs=${SystemClock.elapsedRealtime() - renderStartedAt}")
+                    DebugLogger.d(
+                        "WidgetUpdater",
+                        "update complete appWidgetId=$appWidgetId durationMs=${SystemClock.elapsedRealtime() - renderStartedAt}"
+                    )
+                } catch (ex: IllegalArgumentException) {
+                    DebugLogger.e(
+                        "WidgetUpdater",
+                        "oversize RemoteViews rejected appWidgetId=$appWidgetId bitmapBytes=${budget.totalBytes()}/${budget.maxBytes}",
+                        ex
+                    )
+                    try {
+                        appWidgetManager.updateAppWidget(appWidgetId, android.widget.RemoteViews(context.packageName, R.layout.the_widget))
+                    } catch (fallbackEx: Exception) {
+                        DebugLogger.e("WidgetUpdater", "fallback RemoteViews failed appWidgetId=$appWidgetId", fallbackEx)
+                    }
                 } catch (ex: Exception) {
                     DebugLogger.e("WidgetUpdater", "update failed appWidgetId=$appWidgetId", ex)
-                    ex.printStackTrace()
                 }
             }
         }
