@@ -46,7 +46,8 @@ data class PermissionStatus(
     val hasCalendar: Boolean = false,
     val hasLocation: Boolean = false,
     val hasNotificationAccess: Boolean = false,
-    val hasActivityRecognition: Boolean = false
+    val hasActivityRecognition: Boolean = false,
+    val isIgnoringBatteryOptimizations: Boolean = false
 )
 
 /**
@@ -60,6 +61,7 @@ interface MainHostCallbacks {
     fun requestLocationPermission()
     fun requestActivityRecognitionPermission()
     fun openNotificationAccessSettings()
+    fun openBatteryOptimizationSettings()
     fun openTimeZonePicker()
     fun openLocationPicker()
     fun openCustomFontPicker()
@@ -73,6 +75,7 @@ interface MainHostCallbacks {
     fun onClearDiagnosticLogs()
     fun onThemeModeChanged(mode: Int)
     fun onCalendarTogglePersisted(enabled: Boolean)
+    fun onDailyStepsTogglePersisted(enabled: Boolean)
     fun onWeatherScheduleChanged()
     fun onGreetingsTogglePersisted()
     fun onWeatherCredentialsSaved()
@@ -168,6 +171,7 @@ fun AnotherWidgetNavHost(
                     onRequestLocationPermission = callbacks::requestLocationPermission,
                     onOpenLocationPicker = callbacks::openLocationPicker,
                     onOpenNotificationAccessSettings = callbacks::openNotificationAccessSettings,
+                    onOpenBatteryOptimizationSettings = callbacks::openBatteryOptimizationSettings,
                     onOpenClock = { navController.navigate(AnotherWidgetRoutes.CLOCK) },
                     onOpenCalendar = { navController.navigate(AnotherWidgetRoutes.CALENDAR) },
                     onOpenWeather = { navController.navigate(AnotherWidgetRoutes.WEATHER) },
@@ -274,6 +278,15 @@ fun AnotherWidgetNavHost(
                     onToggleShowEventsAsGlance = editorViewModel::setShowEventsAsGlanceProvider,
                     onToggleNextAlarm = editorViewModel::setShowNextAlarm,
                     onToggleBattery = editorViewModel::setShowBatteryCharging,
+                    onToggleDailySteps = { enabled ->
+                        if (enabled && !permissionStatus.hasActivityRecognition) {
+                            callbacks.requestActivityRecognitionPermission()
+                        } else {
+                            editorViewModel.setShowDailySteps(enabled) {
+                                callbacks.onDailyStepsTogglePersisted(enabled)
+                            }
+                        }
+                    },
                     onToggleGreetings = { enabled ->
                         editorViewModel.setShowGreetings(enabled) {
                             callbacks.onGreetingsTogglePersisted()

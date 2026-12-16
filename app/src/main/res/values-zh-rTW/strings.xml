@@ -225,4 +225,6 @@
     <string name="compose_glance_notification_perm_message">請在系統設定中開啟通知存取權，以便在小工具上顯示正在播放的媒體與通知內容。</string>
     <string name="compose_glance_activity_perm_title">需要健身運動權限</string>
     <string name="compose_glance_activity_perm_message">允許存取健身運動資料，以便在小工具上顯示每日步數。</string>
+    <string name="compose_date_format_invalid">日期格式無效。請使用標準 SimpleDateFormat 語法（例如：M月d日 EEEE）。</string>
+    <string name="compose_action_open_settings">前往設定</string>
 </resources>

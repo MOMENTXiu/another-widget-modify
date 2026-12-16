@@ -618,4 +618,6 @@
     <string name="compose_glance_notification_perm_message">Enable Notification Access in system settings to display playing media and active notifications on the widget.</string>
     <string name="compose_glance_activity_perm_title">Physical activity permission required</string>
     <string name="compose_glance_activity_perm_message">Allow physical activity access to display daily step count on the widget.</string>
+    <string name="compose_date_format_invalid">Invalid date format pattern. Use standard SimpleDateFormat symbols (for example: EEE, MMM d).</string>
+    <string name="compose_action_open_settings">Open settings</string>
 </resources>

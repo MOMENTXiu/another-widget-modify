@@ -101,7 +101,8 @@ fun RealWidgetPreview(
                     }
                 }
             }
-            val view = withContext(Dispatchers.IO) {
+            // Inflate & build Android Views strictly on the main thread (P1 fix).
+            val view = withContext(Dispatchers.Main.immediate) {
                 MainWidget.getWidgetView(context, typeface)?.root
             }
             renderedRoot = view

@@ -70,6 +70,7 @@ fun HomeScreen(
     onRequestLocationPermission: () -> Unit,
     onOpenLocationPicker: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
+    onOpenBatteryOptimizationSettings: () -> Unit,
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenWeather: () -> Unit,
@@ -182,6 +183,7 @@ fun HomeScreen(
                         onRequestLocationPermission = onRequestLocationPermission,
                         onOpenLocationPicker = onOpenLocationPicker,
                         onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
+                        onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
                         onOpenClock = onOpenClock,
                         onOpenCalendar = onOpenCalendar,
                         onOpenWeather = onOpenWeather,
@@ -206,6 +208,7 @@ fun HomeScreen(
                     onRequestLocationPermission = onRequestLocationPermission,
                     onOpenLocationPicker = onOpenLocationPicker,
                     onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
+                    onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
                     onOpenClock = onOpenClock,
                     onOpenCalendar = onOpenCalendar,
                     onOpenWeather = onOpenWeather,
@@ -234,6 +237,7 @@ private fun HomeSettingsList(
     onRequestLocationPermission: () -> Unit,
     onOpenLocationPicker: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
+    onOpenBatteryOptimizationSettings: () -> Unit,
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenWeather: () -> Unit,
@@ -261,12 +265,14 @@ private fun HomeSettingsList(
             }
         }
 
-        if (settings.showXiaomiWarning) {
+        if (settings.showXiaomiWarning && !permissionStatus.isIgnoringBatteryOptimizations) {
             item(key = "xiaomi_tip") {
                 StatusBanner(
                     title = stringResource(R.string.compose_battery_tip_title),
                     message = stringResource(R.string.compose_battery_tip_message),
                     severity = StatusBannerSeverity.INFO,
+                    primaryActionLabel = stringResource(R.string.compose_action_open_settings),
+                    onPrimaryAction = onOpenBatteryOptimizationSettings,
                     secondaryActionLabel = stringResource(R.string.compose_action_dismiss),
                     onSecondaryAction = onDismissXiaomiWarning
                 )

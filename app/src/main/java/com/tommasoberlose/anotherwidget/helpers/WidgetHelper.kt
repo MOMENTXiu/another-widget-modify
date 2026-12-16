@@ -52,6 +52,11 @@ object WidgetHelper {
         }
     }
 
+    private val fontHandler: Handler by lazy {
+        val thread = HandlerThread("AnotherWidgetFonts").apply { start() }
+        Handler(thread.looper)
+    }
+
     fun runWithCustomTypeface(context: Context, function: (typeface: Typeface?) -> Unit) {
         if (Preferences.customFontFile != "") {
             val request = FontRequest(
@@ -71,15 +76,7 @@ object WidgetHelper {
                 }
             }
 
-            val handlerThread = HandlerThread("generateView")
-            handlerThread.start()
-            if (Looper.myLooper() == null) {
-                Looper.prepare()
-            }
-
-            Handler(handlerThread.looper).run {
-                FontsContractCompat.requestFont(context, request, callback, this)
-            }
+            FontsContractCompat.requestFont(context.applicationContext, request, callback, fontHandler)
         } else {
             function.invoke(null)
         }

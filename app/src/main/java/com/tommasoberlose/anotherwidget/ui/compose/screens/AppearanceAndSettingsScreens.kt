@@ -255,7 +255,7 @@ fun AppearanceScreen(
                             is DateFormatRules.ValidationResult.Invalid -> {
                                 StatusBanner(
                                     title = stringResource(R.string.compose_appearance_date_invalid_title),
-                                    message = dateValidation.reason,
+                                    message = stringResource(R.string.compose_date_format_invalid),
                                     severity = StatusBannerSeverity.ERROR
                                 )
                             }

@@ -3,10 +3,12 @@ package com.tommasoberlose.anotherwidget.ui.activities
 import android.Manifest
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +31,7 @@ import com.tommasoberlose.anotherwidget.helpers.GreetingsHelper
 import com.tommasoberlose.anotherwidget.helpers.MediaPlayerHelper
 import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
 import com.tommasoberlose.anotherwidget.network.WeatherNetworkApi
+import com.tommasoberlose.anotherwidget.receivers.ActivityDetectionReceiver
 import com.tommasoberlose.anotherwidget.receivers.LocationChangeReceiver
 import com.tommasoberlose.anotherwidget.receivers.WeatherReceiver
 import com.tommasoberlose.anotherwidget.ui.activities.settings.BackupRestoreActivity
@@ -100,8 +103,17 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
 
     private val activityPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) {
+    ) { granted ->
         refreshPermissionStatus()
+        if (granted) {
+            editorViewModel.setShowDailySteps(true) {
+                reconcileDailyStepsSchedule(true)
+            }
+        } else {
+            editorViewModel.setShowDailySteps(false) {
+                reconcileDailyStepsSchedule(false)
+            }
+        }
     }
 
     private val appPickerLauncher = registerForActivityResult(
@@ -154,6 +166,12 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         DebugLogger.d("MainActivity", "onCreate")
+
+        if (savedInstanceState != null) {
+            calendarPermissionRequestedOnce = savedInstanceState.getBoolean(KEY_PERM_CALENDAR_REQUESTED, false)
+            locationPermissionRequestedOnce = savedInstanceState.getBoolean(KEY_PERM_LOCATION_REQUESTED, false)
+            activityPermissionRequestedOnce = savedInstanceState.getBoolean(KEY_PERM_ACTIVITY_REQUESTED, false)
+        }
 
         val settingsRepo = AWApplication.container.settingsRepository
         editorViewModel = ViewModelProvider(
@@ -241,6 +259,9 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             override fun requestActivityRecognitionPermission() {
                 if (checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION)) {
                     refreshPermissionStatus()
+                    editorViewModel.setShowDailySteps(true) {
+                        reconcileDailyStepsSchedule(true)
+                    }
                     return
                 }
                 if (activityPermissionRequestedOnce &&
@@ -258,6 +279,14 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
                 runCatching { startActivity(intent) }
                     .onFailure {
                         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                    }
+            }
+
+            override fun openBatteryOptimizationSettings() {
+                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                runCatching { startActivity(intent) }
+                    .onFailure {
+                        openAppDetailsSettings()
                     }
             }
 
@@ -324,6 +353,10 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
                 reconcileCalendarSchedule(enabled)
             }
 
+            override fun onDailyStepsTogglePersisted(enabled: Boolean) {
+                reconcileDailyStepsSchedule(enabled)
+            }
+
             override fun onWeatherScheduleChanged() {
                 WeatherReceiver.setUpdates(this@MainActivity)
                 LocationChangeReceiver.setUpdates(this@MainActivity)
@@ -385,6 +418,15 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         } else {
             CalendarHelper.removeEventUpdatesAndroidN(this)
         }
+    }
+
+    private fun reconcileDailyStepsSchedule(enabled: Boolean) {
+        if (enabled && checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION)) {
+            runCatching { ActivityDetectionReceiver.registerFence(this) }
+        } else {
+            runCatching { ActivityDetectionReceiver.unregisterFence(this) }
+        }
+        MainWidget.updateWidget(this, "daily_steps_toggled")
     }
 
     private fun triggerImmediateWeatherRefresh(trigger: String) {
@@ -484,12 +526,19 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
         }.getOrDefault(false)
 
+    private fun isBatteryOptimizationIgnored(): Boolean =
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isIgnoringBatteryOptimizations(packageName) == true
+        }.getOrDefault(false)
+
     private fun refreshPermissionStatus() {
         _permissionStatus.value = PermissionStatus(
             hasCalendar = checkGrantedPermission(Manifest.permission.READ_CALENDAR),
             hasLocation = hasAnyLocationPermission(),
             hasNotificationAccess = hasNotificationListenerAccess(),
-            hasActivityRecognition = checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+            hasActivityRecognition = checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION),
+            isIgnoringBatteryOptimizations = isBatteryOptimizationIgnored()
         )
     }
 
@@ -511,9 +560,22 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         Preferences.preferences.unregisterOnSharedPreferenceChangeListener(this)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_PERM_CALENDAR_REQUESTED, calendarPermissionRequestedOnce)
+        outState.putBoolean(KEY_PERM_LOCATION_REQUESTED, locationPermissionRequestedOnce)
+        outState.putBoolean(KEY_PERM_ACTIVITY_REQUESTED, activityPermissionRequestedOnce)
+    }
+
     override fun onSharedPreferenceChanged(p0: SharedPreferences?, p1: String?) {
         DebugLogger.d("MainActivity", "onSharedPreferenceChanged key=$p1")
         editorViewModel.refreshSnapshot()
         MainWidget.updateWidget(this, "settings_changed")
+    }
+
+    companion object {
+        private const val KEY_PERM_CALENDAR_REQUESTED = "perm_calendar_requested_once"
+        private const val KEY_PERM_LOCATION_REQUESTED = "perm_location_requested_once"
+        private const val KEY_PERM_ACTIVITY_REQUESTED = "perm_activity_requested_once"
     }
 }

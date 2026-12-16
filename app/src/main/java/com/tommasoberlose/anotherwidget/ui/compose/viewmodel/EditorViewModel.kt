@@ -129,7 +129,8 @@ class EditorViewModel(
 
     fun setShowNextAlarm(enabled: Boolean) = enqueue(SettingsMutation.ShowNextAlarm(enabled))
     fun setShowBatteryCharging(enabled: Boolean) = enqueue(SettingsMutation.ShowBatteryCharging(enabled))
-    fun setShowDailySteps(enabled: Boolean) = enqueue(SettingsMutation.ShowDailySteps(enabled))
+    fun setShowDailySteps(enabled: Boolean, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.ShowDailySteps(enabled), onPersisted)
     fun setShowGreetings(enabled: Boolean, onPersisted: (() -> Unit)? = null) =
         enqueue(SettingsMutation.ShowGreetings(enabled), onPersisted)
     fun setShowNotifications(enabled: Boolean) = enqueue(SettingsMutation.ShowNotifications(enabled))

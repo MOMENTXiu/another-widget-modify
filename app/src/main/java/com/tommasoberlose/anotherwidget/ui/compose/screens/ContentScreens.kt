@@ -19,13 +19,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.ShortText
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventBusy
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.ShortText
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.TouchApp
@@ -319,7 +319,7 @@ fun CalendarScreen(
                     SettingsGroupDivider()
                     SettingSwitchRow(
                         title = stringResource(R.string.compose_calendar_multiline),
-                        leadingIcon = Icons.Rounded.ShortText,
+                        leadingIcon = Icons.AutoMirrored.Rounded.ShortText,
                         checked = settings.showNextEventOnMultipleLines,
                         onCheckedChange = onToggleMultiLine
                     )
@@ -662,6 +662,7 @@ fun GlanceScreen(
     onToggleShowEventsAsGlance: (Boolean) -> Unit,
     onToggleNextAlarm: (Boolean) -> Unit,
     onToggleBattery: (Boolean) -> Unit,
+    onToggleDailySteps: (Boolean) -> Unit,
     onToggleGreetings: (Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
@@ -769,6 +770,13 @@ fun GlanceScreen(
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
+                        title = stringResource(R.string.compose_glance_steps),
+                        leadingIcon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                        checked = settings.showDailySteps,
+                        onCheckedChange = onToggleDailySteps
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
                         title = stringResource(R.string.compose_glance_greetings),
                         leadingIcon = Icons.Rounded.WavingHand,
                         checked = settings.showGreetings,
@@ -778,7 +786,7 @@ fun GlanceScreen(
                     SettingNavRow(
                         title = stringResource(R.string.compose_glance_media_format),
                         subtitle = stringResource(R.string.compose_glance_media_format_subtitle),
-                        leadingIcon = Icons.Rounded.ShortText,
+                        leadingIcon = Icons.AutoMirrored.Rounded.ShortText,
                         onClick = onOpenMediaFormat
                     )
                 }
@@ -877,7 +885,7 @@ private fun providerIcon(id: Constants.GlanceProviderId): ImageVector = when (id
     Constants.GlanceProviderId.NEXT_CLOCK_ALARM -> Icons.Rounded.Alarm
     Constants.GlanceProviderId.BATTERY_LEVEL_LOW -> Icons.Rounded.BatteryChargingFull
     Constants.GlanceProviderId.CUSTOM_INFO -> Icons.Rounded.EditNote
-    Constants.GlanceProviderId.GOOGLE_FIT_STEPS -> Icons.Rounded.DirectionsWalk
+    Constants.GlanceProviderId.GOOGLE_FIT_STEPS -> Icons.AutoMirrored.Rounded.DirectionsWalk
     Constants.GlanceProviderId.NOTIFICATIONS -> Icons.Rounded.Notifications
     Constants.GlanceProviderId.GREETINGS -> Icons.Rounded.WavingHand
     Constants.GlanceProviderId.EVENTS -> Icons.Rounded.Event
