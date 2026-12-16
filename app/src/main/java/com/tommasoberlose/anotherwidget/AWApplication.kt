@@ -3,6 +3,7 @@ package com.tommasoberlose.anotherwidget
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
 import com.chibatching.kotpref.Kotpref
+import com.tommasoberlose.anotherwidget.core.battery.BatteryWidgetCoordinator
 import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore
 import com.tommasoberlose.anotherwidget.di.AppContainer
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -36,6 +37,9 @@ class AWApplication : Application() {
 
         // Complete schedule/widget reconciliation if a previous backup restore was interrupted.
         BackupManager.reconcilePendingRestoreIfNeeded(this)
+
+        // Activate event-driven battery widget monitors only when at least one BatteryWidget exists.
+        BatteryWidgetCoordinator.ensureActive(this)
     }
 
     /**

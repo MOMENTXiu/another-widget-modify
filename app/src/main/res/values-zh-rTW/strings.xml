@@ -290,4 +290,36 @@
     <string name="m3_privacy_display_approximate">區域級</string>
     <string name="m3_privacy_display_precise">詳細</string>
     <string name="m3_privacy_display_decoupled_note">僅控制小工具上顯示的位置標籤，與傳送至天氣服務商的查詢精度完全獨立。</string>
+
+    <!-- Pixel 風格電量小工具 -->
+    <string name="m3_battery_widget_label">電量</string>
+    <string name="m3_battery_widget_description">Material 3 響應式電量小工具，顯示手機及已連線藍牙裝置的剩餘電量。</string>
+    <string name="m3_battery_this_device">本機</string>
+    <string name="m3_battery_unknown_device">藍牙裝置</string>
+    <string name="m3_battery_preview_earbuds">藍牙耳機</string>
+    <string name="m3_battery_preview_watch">智慧手錶</string>
+    <string name="m3_battery_unknown_short">--</string>
+    <string name="m3_battery_status_charging">充電中</string>
+    <string name="m3_battery_status_power_saver">省電模式</string>
+    <string name="m3_battery_status_low">電量偏低</string>
+    <string name="m3_battery_config_title">電量小工具設定</string>
+    <string name="m3_battery_config_cancel">取消</string>
+    <string name="m3_battery_config_section_devices">裝置顯示</string>
+    <string name="m3_battery_config_show_bt_title">顯示藍牙裝置</string>
+    <string name="m3_battery_config_show_bt_subtitle">顯示已連線且可讀取電量的藍牙配件</string>
+    <string name="m3_battery_config_show_unknown_title">顯示未回報電量的裝置</string>
+    <string name="m3_battery_config_show_unknown_subtitle">同時顯示已連線但未提供電量百分比的藍牙裝置</string>
+    <string name="m3_battery_config_section_layout">排版樣式</string>
+    <string name="m3_battery_config_layout_title">多行卡片排版（2×2 / 3×2 / 4×2）</string>
+    <string name="m3_battery_layout_auto">自動</string>
+    <string name="m3_battery_layout_type_a">樣式 A · 網格</string>
+    <string name="m3_battery_layout_type_b">樣式 B · 列表</string>
+    <string name="m3_battery_config_section_color">動態配色層級</string>
+    <string name="m3_battery_accent_pixel">Pixel 預設</string>
+    <string name="m3_battery_accent_tertiary">鮮明</string>
+    <string name="m3_battery_accent_uniform">統一</string>
+    <string name="m3_battery_bt_permission_title">鄰近裝置權限（選用）</string>
+    <string name="m3_battery_bt_permission_body">授予藍牙連線權限以顯示已連線藍牙配件的電量；即使拒絕，本機電量仍可正常顯示。</string>
+    <string name="m3_battery_bt_permission_grant">授予權限</string>
+    <string name="m3_battery_privacy_note">所有電量與藍牙裝置資訊僅於裝置本機處理，不發起任何網路請求、不持續掃描藍牙、不儲存裝置歷史紀錄。</string>
 </resources>

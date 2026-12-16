@@ -29,6 +29,10 @@ object DebugLog {
         "(?i)\\b((?:cached|current|raw|anchor)?(?:lat|lon|lng|latitude|longitude)\\s*[:=]\\s*)-?\\d+(?:\\.\\d+)?"
     )
 
+    // Defense-in-depth scrubbing for Bluetooth MAC addresses so diagnostic logs never leak
+    // hardware identifiers.
+    private val MAC_ADDRESS = Regex("(?i)\\b([0-9a-f]{2}:){5}[0-9a-f]{2}\\b")
+
     /**
      * Local wall clock as `yyyy-MM-dd HH:mm:ss.SSS±hh:mm`, e.g. `2026-10-05 00:30:39.742+08:00`.
      * Built by hand because `SimpleDateFormat` only understands the `X` offset pattern from API 24
@@ -79,7 +83,8 @@ object DebugLog {
         }
 
         val withoutSecrets = SENSITIVE.replace(result) { match -> match.groupValues[1] + "***" }
-        return COORDINATES.replace(withoutSecrets) { match -> match.groupValues[1] + "[redacted]" }
+        val withoutCoords = COORDINATES.replace(withoutSecrets) { match -> match.groupValues[1] + "[redacted]" }
+        return MAC_ADDRESS.replace(withoutCoords, "[mac-redacted]")
     }
 
     /**

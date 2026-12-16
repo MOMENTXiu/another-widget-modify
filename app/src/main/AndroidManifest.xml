@@ -14,6 +14,7 @@
     <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
         android:allowBackup="true"
@@ -50,6 +51,14 @@
         <activity android:name=".ui.activities.tabs.TimeZoneSelectorActivity" android:exported="false" android:launchMode="singleInstance" android:screenOrientation="portrait" />
         <activity
             android:name=".ui.widgets.weather.M3WeatherWidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ui.widgets.battery.BatteryWidgetConfigActivity"
             android:exported="true"
             android:theme="@style/AppTheme">
             <intent-filter>
@@ -116,6 +125,31 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/weather_extended_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ui.widgets.battery.BatteryWidget"
+            android:label="@string/m3_battery_widget_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/battery_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".core.battery.BatteryBluetoothReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.bluetooth.device.action.ALIAS_CHANGED" />
+                <action android:name="android.bluetooth.device.action.BOND_STATE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
         <receiver
             android:name=".receivers.NewCalendarEventReceiver"
@@ -190,6 +224,8 @@
         <service android:name=".services.EventListenerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service android:name=".services.BatteryListenerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service android:name=".core.battery.BatteryChargingJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service android:name=".receivers.NotificationListener"
             android:exported="true"

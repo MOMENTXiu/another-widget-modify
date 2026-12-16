@@ -21,8 +21,8 @@ android {
         applicationId "cc.hikamous.anotherwidget"
         minSdk 36
         targetSdk 37
-        versionCode 140
-        versionName "2.3.5-hikamod.1"
+        versionCode 141
+        versionName "2.4.0-hikamod.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GOOGLE_API_KEY", googleApiKey)

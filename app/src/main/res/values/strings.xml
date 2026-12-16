@@ -683,4 +683,36 @@
     <string name="m3_privacy_display_approximate">Area</string>
     <string name="m3_privacy_display_precise">Detailed</string>
     <string name="m3_privacy_display_decoupled_note">Controls only the label shown on weather widgets; independent from weather API query precision.</string>
+
+    <!-- Pixel-style Battery Widget -->
+    <string name="m3_battery_widget_label">Battery</string>
+    <string name="m3_battery_widget_description">Responsive Material 3 battery levels for your phone and connected Bluetooth devices.</string>
+    <string name="m3_battery_this_device">This device</string>
+    <string name="m3_battery_unknown_device">Bluetooth device</string>
+    <string name="m3_battery_preview_earbuds">Earbuds</string>
+    <string name="m3_battery_preview_watch">Watch</string>
+    <string name="m3_battery_unknown_short">--</string>
+    <string name="m3_battery_status_charging">Charging</string>
+    <string name="m3_battery_status_power_saver">Battery Saver</string>
+    <string name="m3_battery_status_low">Low battery</string>
+    <string name="m3_battery_config_title">Battery widget</string>
+    <string name="m3_battery_config_cancel">Cancel</string>
+    <string name="m3_battery_config_section_devices">Devices</string>
+    <string name="m3_battery_config_show_bt_title">Show Bluetooth devices</string>
+    <string name="m3_battery_config_show_bt_subtitle">Display connected accessories with available battery levels</string>
+    <string name="m3_battery_config_show_unknown_title">Show devices without battery level</string>
+    <string name="m3_battery_config_show_unknown_subtitle">Include connected Bluetooth devices that do not report battery percentage</string>
+    <string name="m3_battery_config_section_layout">Layout style</string>
+    <string name="m3_battery_config_layout_title">Card layout (2×2 / 3×2 / 4×2)</string>
+    <string name="m3_battery_layout_auto">Auto</string>
+    <string name="m3_battery_layout_type_a">Type A · Grid</string>
+    <string name="m3_battery_layout_type_b">Type B · List</string>
+    <string name="m3_battery_config_section_color">Color hierarchy</string>
+    <string name="m3_battery_accent_pixel">Pixel</string>
+    <string name="m3_battery_accent_tertiary">Vibrant</string>
+    <string name="m3_battery_accent_uniform">Uniform</string>
+    <string name="m3_battery_bt_permission_title">Nearby devices permission (optional)</string>
+    <string name="m3_battery_bt_permission_body">Grant Bluetooth connect access to display battery levels for connected accessories. Your phone battery always works without it.</string>
+    <string name="m3_battery_bt_permission_grant">Allow</string>
+    <string name="m3_battery_privacy_note">All battery and connected device data is processed strictly on-device with zero network requests, no Bluetooth scanning, and no persistent device history.</string>
 </resources>

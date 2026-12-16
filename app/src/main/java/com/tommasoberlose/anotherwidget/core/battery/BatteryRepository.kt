@@ -1,0 +1,81 @@
+package com.tommasoberlose.anotherwidget.core.battery
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Single Source of Truth (SSOT) for unified local + Bluetooth battery state.
+ * All BatteryWidget instances share a single serialized snapshot to avoid duplicate OS/BLE queries.
+ */
+object BatteryRepository {
+
+    private val mutex = Mutex()
+    private val _snapshot = MutableStateFlow<UnifiedBatterySnapshot?>(null)
+    val snapshot: StateFlow<UnifiedBatterySnapshot?> = _snapshot.asStateFlow()
+
+    @Volatile
+    private var lastVisualSignature: String = ""
+
+    fun latestSnapshotOrNull(): UnifiedBatterySnapshot? = _snapshot.value
+
+    /**
+     * Synchronous fast read (local phone + already-known BT cache, no BLE GATT I/O) suitable for
+     * immediate initial rendering or UI preview.
+     */
+    fun readFast(context: Context): UnifiedBatterySnapshot {
+        val now = System.currentTimeMillis()
+        val phone = LocalBatteryProvider.read(context, now)
+        val bt = BluetoothBatteryProvider.readConnectedDevices(
+            context = context,
+            allowBoundedBleFallback = false,
+            nowMs = now
+        )
+        val snap = UnifiedBatterySnapshot(
+            phone = phone,
+            peripherals = bt.devices,
+            bluetoothPermissionGranted = bt.permissionGranted,
+            bluetoothEnabled = bt.bluetoothEnabled,
+            generatedAtEpochMs = now
+        )
+        _snapshot.value = snap
+        return snap
+    }
+
+    /**
+     * Main-safe full refresh (local phone + Strategy A + bounded Strategy B BLE fallback on IO).
+     * Returns `(snapshot, visuallyChanged)` so callers skip redundant RemoteViews IPC pushes.
+     */
+    suspend fun refresh(
+        context: Context,
+        allowBoundedBleFallback: Boolean = true,
+        forceMarkChanged: Boolean = false
+    ): Pair<UnifiedBatterySnapshot, Boolean> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val now = System.currentTimeMillis()
+            val phone = LocalBatteryProvider.read(context, now)
+            val bt = BluetoothBatteryProvider.readConnectedDevices(
+                context = context,
+                allowBoundedBleFallback = allowBoundedBleFallback,
+                nowMs = now
+            )
+            val snap = UnifiedBatterySnapshot(
+                phone = phone,
+                peripherals = bt.devices,
+                bluetoothPermissionGranted = bt.permissionGranted,
+                bluetoothEnabled = bt.bluetoothEnabled,
+                generatedAtEpochMs = now
+            )
+            _snapshot.value = snap
+            val sig = snap.visualSignature(includeBluetooth = true, includeUnknownBattery = true)
+            val changed = forceMarkChanged || sig != lastVisualSignature
+            lastVisualSignature = sig
+            snap to changed
+        }
+    }
+}

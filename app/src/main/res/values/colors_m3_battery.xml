@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="m3_bat_shell_bg">@android:color/system_surface_container_light</color>
+    <color name="m3_bat_track_bg">@android:color/system_surface_container_highest_light</color>
+    <color name="m3_bat_phone_fill">@android:color/system_primary_container_light</color>
+    <color name="m3_bat_phone_on_fill">@android:color/system_on_primary_container_light</color>
+    <color name="m3_bat_accessory_fill">@android:color/system_secondary_container_light</color>
+    <color name="m3_bat_accessory_on_fill">@android:color/system_on_secondary_container_light</color>
+    <color name="m3_bat_tertiary_fill">@android:color/system_tertiary_container_light</color>
+    <color name="m3_bat_tertiary_on_fill">@android:color/system_on_tertiary_container_light</color>
+    <color name="m3_bat_low_fill">@android:color/system_error_container_light</color>
+    <color name="m3_bat_low_on_fill">@android:color/system_on_error_container_light</color>
+    <color name="m3_bat_on_surface">@android:color/system_on_surface_light</color>
+    <color name="m3_bat_on_surface_variant">@android:color/system_on_surface_variant_light</color>
+</resources>
