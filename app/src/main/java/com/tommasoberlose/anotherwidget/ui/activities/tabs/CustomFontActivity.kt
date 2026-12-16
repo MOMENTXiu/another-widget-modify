@@ -30,6 +30,8 @@ import com.tommasoberlose.anotherwidget.helpers.SettingsStringHelper
 import com.tommasoberlose.anotherwidget.ui.viewmodels.tabs.CustomFontViewModel
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 import net.idik.lib.slimadapter.diff.DefaultDiffCallback
 
 
@@ -60,33 +62,36 @@ class CustomFontActivity : AppCompatActivity() {
             }
         })
         adapter
-            .register<String>(R.layout.list_item) { item, injector ->
+            .register(R.layout.list_item, object : SlimInjector<String> {
+                override fun onInject(item: String, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.text, item)
                     .with<TextView>(R.id.text) { view ->
                         val textView = view as TextView
                         val googleSans: Typeface = when (Preferences.customFontVariant) {
-                            "100" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_thin.ttf")
-                            "200" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_light.ttf")
-                            "500" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_medium.ttf")
-                            "700" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_bold.ttf")
-                            "800" -> Typeface.createFromAsset(this.assets, "fonts/google_sans_black.ttf")
-                            else -> Typeface.createFromAsset(this.assets, "fonts/google_sans_regular.ttf")
+                            "100" -> Typeface.createFromAsset(this@CustomFontActivity.assets, "fonts/google_sans_thin.ttf")
+                            "200" -> Typeface.createFromAsset(this@CustomFontActivity.assets, "fonts/google_sans_light.ttf")
+                            "500" -> Typeface.createFromAsset(this@CustomFontActivity.assets, "fonts/google_sans_medium.ttf")
+                            "700" -> Typeface.createFromAsset(this@CustomFontActivity.assets, "fonts/google_sans_bold.ttf")
+                            "800" -> Typeface.createFromAsset(this@CustomFontActivity.assets, "fonts/google_sans_black.ttf")
+                            else -> Typeface.createFromAsset(this@CustomFontActivity.assets, "fonts/google_sans_regular.ttf")
                         }
                         textView.typeface = googleSans
                     }
 
                 injector.clicked(R.id.text) {
-                    val dialog = BottomSheetMenu<String>(this, header = item)
+                    val dialog = BottomSheetMenu<String>(this@CustomFontActivity, header = item)
                     listOf("100", "200", "regular", "500", "700", "800").forEachIndexed { _, s ->
-                        dialog.addItem(SettingsStringHelper.getVariantLabel(this, s), s)
+                        dialog.addItem(SettingsStringHelper.getVariantLabel(this@CustomFontActivity, s), s)
                     }
                     dialog.addOnSelectItemListener { value ->
                         saveGoogleSansFont(value)
                     }.show()
                 }
-            }
-            .register<Font>(R.layout.list_item) { item, injector ->
+                }
+            })
+            .register(R.layout.list_item, object : SlimInjector<Font> {
+                override fun onInject(item: Font, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.text, item.fontFamily)
                     .with<TextView>(R.id.text) { view ->
@@ -121,24 +126,25 @@ class CustomFontActivity : AppCompatActivity() {
                         val handlerThread = HandlerThread(item.fontFamily)
                         handlerThread.start()
                         val mHandler = Handler(handlerThread.looper)
-                        FontsContractCompat.requestFont(this, request, callback, mHandler)
+                        FontsContractCompat.requestFont(this@CustomFontActivity, request, callback, mHandler)
                     }
 
                 injector.clicked(R.id.text) {
-                    val dialog = BottomSheetMenu<Int>(this, header = item.fontFamily)
+                    val dialog = BottomSheetMenu<Int>(this@CustomFontActivity, header = item.fontFamily)
                     if (item.fontVariants.isEmpty()) {
-                        dialog.addItem(SettingsStringHelper.getVariantLabel(this, "regular"), -1)
+                        dialog.addItem(SettingsStringHelper.getVariantLabel(this@CustomFontActivity, "regular"), -1)
                     } else {
                         item.fontVariants
                             .forEachIndexed { index, s ->
-                                dialog.addItem(SettingsStringHelper.getVariantLabel(this, s), index)
+                                dialog.addItem(SettingsStringHelper.getVariantLabel(this@CustomFontActivity, s), index)
                             }
                     }
                     dialog.addOnSelectItemListener { value ->
                         saveFont(item, value)
                     }.show()
                 }
-            }
+                }
+            })
             .attachTo(binding.listView)
 
         setupListener()

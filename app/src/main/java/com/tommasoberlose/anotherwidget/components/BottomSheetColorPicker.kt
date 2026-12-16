@@ -27,6 +27,8 @@ import com.warkiz.widget.OnSeekChangeListener
 import com.warkiz.widget.SeekParams
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 class BottomSheetColorPicker(
     context: Context,
@@ -108,7 +110,8 @@ class BottomSheetColorPicker(
             listBinding.root.layoutManager = mLayoutManager
 
             adapter
-                .register<Int>(R.layout.color_picker_menu_item) { item, injector ->
+                .register(R.layout.color_picker_menu_item, object : SlimInjector<Int> {
+                    override fun onInject(item: Int, injector: IViewInjector<*>) {
                     injector
                         .with<MaterialCardView>(R.id.color) { view ->
                             val card = view as MaterialCardView
@@ -137,7 +140,8 @@ class BottomSheetColorPicker(
                             adapter.notifyItemChanged(position)
                             (listBinding.root.layoutManager as GridLayoutManager).scrollToPositionWithOffset(position,0)
                         }
-                }
+                    }
+                })
                 .attachTo(listBinding.root)
 
             adapter.updateData(colors.toList())

@@ -29,6 +29,8 @@ import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
 import com.tommasoberlose.anotherwidget.utils.toast
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 class TimeZoneSelectorActivity : AppCompatActivity() {
 
@@ -50,7 +52,8 @@ class TimeZoneSelectorActivity : AppCompatActivity() {
 
         adapter = SlimAdapter.create()
         adapter
-            .register<String>(R.layout.custom_location_item) { _, injector ->
+            .register(R.layout.custom_location_item, object : SlimInjector<String> {
+                override fun onInject(data: String, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.text, getString(R.string.no_time_zone_label))
                     .clicked(R.id.text) {
@@ -62,8 +65,10 @@ class TimeZoneSelectorActivity : AppCompatActivity() {
                         setResult(Activity.RESULT_OK)
                         finish()
                     }
-            }
-            .register<Address>(R.layout.custom_location_item) { item, injector ->
+                }
+            })
+            .register(R.layout.custom_location_item, object : SlimInjector<Address> {
+                override fun onInject(item: Address, injector: IViewInjector<*>) {
                 injector.text(R.id.text, item.getAddressLine(0))
                 injector.clicked(R.id.item) {
                     binding.loader.visibility = View.VISIBLE
@@ -91,7 +96,8 @@ class TimeZoneSelectorActivity : AppCompatActivity() {
                         }
                     }
                 }
-            }
+                }
+            })
             .attachTo(binding.listView)
 
 

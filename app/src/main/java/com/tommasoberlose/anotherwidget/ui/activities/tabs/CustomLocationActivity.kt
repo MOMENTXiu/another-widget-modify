@@ -28,6 +28,8 @@ import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 import com.tommasoberlose.anotherwidget.ui.viewmodels.tabs.CustomLocationViewModel
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 class CustomLocationActivity : AppCompatActivity() {
 
@@ -49,14 +51,17 @@ class CustomLocationActivity : AppCompatActivity() {
 
         adapter = SlimAdapter.create()
         adapter
-            .register<String>(R.layout.custom_location_item) { _, injector ->
+            .register(R.layout.custom_location_item, object : SlimInjector<String> {
+                override fun onInject(data: String, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.text, getString(R.string.custom_location_gps))
                     .clicked(R.id.text) {
                         requirePermission()
                     }
-            }
-            .register<Address>(R.layout.custom_location_item) { item, injector ->
+                }
+            })
+            .register(R.layout.custom_location_item, object : SlimInjector<Address> {
+                override fun onInject(item: Address, injector: IViewInjector<*>) {
                 injector.text(R.id.text, item.getAddressLine(0) ?: "")
                 injector.clicked(R.id.item) {
                     DebugLogger.d("LocationSettings", "manual location selected lat=${item.latitude} lon=${item.longitude}")
@@ -72,7 +77,8 @@ class CustomLocationActivity : AppCompatActivity() {
                     setResult(Activity.RESULT_OK)
                     finish()
                 }
-            }
+                }
+            })
             .attachTo(binding.listView)
 
 

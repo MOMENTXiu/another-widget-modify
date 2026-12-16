@@ -27,6 +27,8 @@ import com.warkiz.widget.OnSeekChangeListener
 import com.warkiz.widget.SeekParams
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 class BottomSheetPicker<T>(
     context: Context,
@@ -64,7 +66,8 @@ class BottomSheetPicker<T>(
             listBinding.root.layoutManager = mLayoutManager
 
             adapter
-                .register<Int>(R.layout.bottom_sheet_menu_item) { position, injector ->
+                .register(R.layout.bottom_sheet_menu_item, object : SlimInjector<Int> {
+                    override fun onInject(position: Int, injector: IViewInjector<*>) {
                     val item = items[position]
                     val isSelected = item.value == getSelected?.invoke()
                     injector
@@ -78,7 +81,8 @@ class BottomSheetPicker<T>(
                             adapter.notifyItemChanged(oldIdx)
                             (listBinding.root.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position,0)
                         }
-                }
+                    }
+                })
                 .attachTo(listBinding.root)
 
             adapter.updateData((items.indices).toList())

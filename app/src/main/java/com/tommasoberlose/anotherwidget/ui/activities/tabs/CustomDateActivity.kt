@@ -18,6 +18,8 @@ import com.tommasoberlose.anotherwidget.utils.openURI
 import com.tommasoberlose.anotherwidget.utils.toast
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 import java.lang.Exception
 import java.text.SimpleDateFormat
 import java.util.*
@@ -41,12 +43,14 @@ class CustomDateActivity : AppCompatActivity() {
 
         adapter = SlimAdapter.create()
         adapter
-            .register<String>(R.layout.custom_date_example_item) { item, injector ->
+            .register(R.layout.custom_date_example_item, object : SlimInjector<String> {
+                override fun onInject(item: String, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.custom_date_example_format, item)
                     .text(R.id.custom_date_example_value, SimpleDateFormat(item, Locale.getDefault()).format(
                         DATE.time))
-            }
+                }
+            })
             .attachTo(binding.listView)
 
         adapter.updateData(

@@ -18,6 +18,8 @@ import com.tommasoberlose.anotherwidget.helpers.MediaPlayerHelper
 import com.tommasoberlose.anotherwidget.ui.viewmodels.tabs.MusicPlayersFilterViewModel
 import kotlinx.coroutines.*
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 
 class MusicPlayersFilterActivity : AppCompatActivity() {
@@ -38,12 +40,13 @@ class MusicPlayersFilterActivity : AppCompatActivity() {
 
         adapter = SlimAdapter.create()
         adapter
-            .register<ResolveInfo>(R.layout.application_info_layout) { item, injector ->
+            .register(R.layout.application_info_layout, object : SlimInjector<ResolveInfo> {
+                override fun onInject(item: ResolveInfo, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.text, item.loadLabel(viewModel.pm))
                     .with<ImageView>(R.id.icon) { view ->
                         Glide
-                            .with(this)
+                            .with(this@MusicPlayersFilterActivity)
                             .load(item.loadIcon(viewModel.pm))
                             .centerCrop()
                             .into(view as ImageView)
@@ -58,7 +61,8 @@ class MusicPlayersFilterActivity : AppCompatActivity() {
                         adapter.notifyItemRangeChanged(0, adapter.data.size)
                     }
                     .checked(R.id.checkBox, MediaPlayerHelper.isMusicPlayerAccepted(item.activityInfo.packageName))
-            }
+                }
+            })
             .attachTo(binding.listView)
 
         setupListener()

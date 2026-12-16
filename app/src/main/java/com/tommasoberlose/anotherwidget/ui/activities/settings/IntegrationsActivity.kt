@@ -8,6 +8,8 @@ import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.databinding.ActivityIntegrationsBinding
 import com.tommasoberlose.anotherwidget.ui.viewmodels.settings.IntegrationsViewModel
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 class IntegrationsActivity : AppCompatActivity() {
 
@@ -27,11 +29,12 @@ class IntegrationsActivity : AppCompatActivity() {
 
         adapter = SlimAdapter.create()
         adapter
-            .register<String>(R.layout.application_info_layout) { _, injector ->
+            .register(R.layout.application_info_layout, object : SlimInjector<String> {
+                override fun onInject(data: String, injector: IViewInjector<*>) {
                 injector
                     .text(R.id.text, getString(R.string.default_name))
-
-            }
+                }
+            })
             .attachTo(binding.listView)
 
         setupListener()

@@ -51,6 +51,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.idik.lib.slimadapter.SlimAdapter
+import net.idik.lib.slimadapter.SlimInjector
+import net.idik.lib.slimadapter.viewinjector.IViewInjector
 
 
 class GlanceTabFragment : Fragment() {
@@ -98,7 +100,8 @@ class GlanceTabFragment : Fragment() {
 
         adapter = SlimAdapter.create()
         adapter
-            .register<GlanceProvider>(R.layout.glance_provider_item) { item, injector ->
+            .register(R.layout.glance_provider_item, object : SlimInjector<GlanceProvider> {
+                override fun onInject(item: GlanceProvider, injector: IViewInjector<*>) {
                 val provider = Constants.GlanceProviderId.from(item.id)!!
                 injector
                     .text(R.id.title, item.title)
@@ -298,7 +301,8 @@ class GlanceTabFragment : Fragment() {
                 injector.alpha(R.id.title, if (isVisible) 1f else .25f)
                 injector.alpha(R.id.label, if (isVisible) 1f else .25f)
                 injector.alpha(R.id.icon, if (isVisible) 1f else .25f)
-            }
+                }
+            })
             .attachTo(binding.providersList)
 
         val mIth = ItemTouchHelper(
