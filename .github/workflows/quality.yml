@@ -112,6 +112,8 @@ jobs:
           python -m pip install Pillow==13.0.0
           python qa/prepare.py
           image="system-images;android-$PLATFORM;default;x86_64"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/36.0.0:$PATH"
           "$SDKMANAGER" 'platform-tools' 'emulator' 'platforms;android-31' 'build-tools;30.0.2' "$image"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
