@@ -169,25 +169,26 @@ class BatteryWidget : AppWidgetProvider() {
             val rv2x1 = build2x1(context, devices, config, clickIntent)
             val rv4x1 = build4x1(context, devices, config, clickIntent)
             val rvGrid = build2x2(context, devices, config, clickIntent)
-            val rvList = build4x2(context, devices, config, clickIntent)
+            val rvCompactList = build4x2(context, devices, config, clickIntent, compactNoNames = true)
+            val rvWideList = build4x2(context, devices, config, clickIntent, compactNoNames = false)
             val rv5x2 = build5x2(context, devices, config, clickIntent)
 
             val view2x2 = when (config.layoutStyle) {
-                BatteryLayoutStyle.TYPE_B_LIST -> rvList
+                BatteryLayoutStyle.TYPE_B_LIST -> rvCompactList
                 BatteryLayoutStyle.TYPE_A_GRID, BatteryLayoutStyle.AUTO -> rvGrid
             }
             val view4x2 = when (config.layoutStyle) {
                 BatteryLayoutStyle.TYPE_A_GRID -> rvGrid
-                BatteryLayoutStyle.TYPE_B_LIST, BatteryLayoutStyle.AUTO -> rvList
+                BatteryLayoutStyle.TYPE_B_LIST, BatteryLayoutStyle.AUTO -> rvWideList
             }
 
             return RemoteViews(
                 mapOf(
-                    SizeF(110f, 48f) to rv2x1,
-                    SizeF(110f, 110f) to view2x2,
-                    SizeF(250f, 48f) to rv4x1,
-                    SizeF(250f, 110f) to view4x2,
-                    SizeF(320f, 110f) to rv5x2
+                    SizeF(48f, 48f) to rv2x1,
+                    SizeF(48f, 88f) to view2x2,
+                    SizeF(220f, 48f) to rv4x1,
+                    SizeF(220f, 88f) to view4x2,
+                    SizeF(320f, 88f) to rv5x2
                 )
             )
         }
@@ -279,7 +280,8 @@ class BatteryWidget : AppWidgetProvider() {
             context: Context,
             devices: List<BatteryDeviceSnapshot>,
             config: BatteryWidgetConfig,
-            clickIntent: PendingIntent
+            clickIntent: PendingIntent,
+            compactNoNames: Boolean = false
         ): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.widget_m3_battery_4x2)
             rv.setOnClickPendingIntent(R.id.bat_root, clickIntent)
@@ -289,7 +291,16 @@ class BatteryWidget : AppWidgetProvider() {
             for (i in 0 until 4) {
                 val slot = SLOTS[i]
                 if (i < visible.size) {
-                    bindSlot(context, rv, slot, visible[i], config, showName = true, showStatus = single && i == 0)
+                    bindSlot(
+                        context = context,
+                        rv = rv,
+                        slot = slot,
+                        device = visible[i],
+                        config = config,
+                        showName = !compactNoNames,
+                        keepNameSpacerWhenHidden = compactNoNames,
+                        showStatus = single && i == 0 && !compactNoNames
+                    )
                 } else {
                     rv.setViewVisibility(slot.containerId, View.GONE)
                 }
@@ -362,7 +373,8 @@ class BatteryWidget : AppWidgetProvider() {
             device: BatteryDeviceSnapshot,
             config: BatteryWidgetConfig,
             showName: Boolean,
-            showStatus: Boolean
+            showStatus: Boolean,
+            keepNameSpacerWhenHidden: Boolean = false
         ) {
             rv.setViewVisibility(slot.containerId, View.VISIBLE)
             rv.setViewOutlinePreferredRadius(slot.containerId, TILE_CORNER_RADIUS_DP, TypedValue.COMPLEX_UNIT_DIP)
@@ -391,6 +403,9 @@ class BatteryWidget : AppWidgetProvider() {
                 }
                 rv.setTextViewText(slot.nameId, label)
                 rv.setColorStateList(slot.nameId, "setTextColor", onFillColorRes)
+            } else if (keepNameSpacerWhenHidden) {
+                rv.setViewVisibility(slot.nameId, View.VISIBLE)
+                rv.setTextViewText(slot.nameId, "")
             } else {
                 rv.setViewVisibility(slot.nameId, View.GONE)
             }
