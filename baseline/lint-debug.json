@@ -586,10 +586,6 @@
   "Warning|NestedWeights|src/main/res/layout/fragment_preferences.xml|204|da17670776d1bb29": 1,
   "Warning|NestedWeights|src/main/res/layout/fragment_preferences.xml|263|da17670776d1bb29": 1,
   "Warning|NestedWeights|src/main/res/layout/fragment_preferences.xml|350|da17670776d1bb29": 1,
-  "Warning|ObsoleteLintCustomCheck|/Users/memoless/.gradle/caches/transforms-2/files-2.1/6855b0a562847c79ec5f0e2f14bf7135/appcompat-1.2.0/jars/lint.jar|-|bc6dad7903aff6a2": 1,
-  "Warning|ObsoleteLintCustomCheck|/Users/memoless/.gradle/caches/transforms-2/files-2.1/962e59f5fffaf71a63d79133d3409b02/jetified-lifecycle-runtime-ktx-2.2.0/jars/lint.jar|-|3eb9250a3b315632": 1,
-  "Warning|ObsoleteLintCustomCheck|/Users/memoless/.gradle/caches/transforms-2/files-2.1/c2602684cd8f24da931d45790c94e06a/fragment-1.2.4/jars/lint.jar|-|07af943d249ffaea": 1,
-  "Warning|ObsoleteLintCustomCheck|/Users/memoless/.gradle/caches/transforms-2/files-2.1/f5201392bbf6ed4b4f026a66f5bc2ab5/jetified-annotation-experimental-1.0.0/jars/lint.jar|-|4876f21e823b9206": 1,
   "Warning|OldTargetApi|build.gradle|26|f86d3eeb30a0ece2": 1,
   "Warning|Overdraw|src/main/res/layout/activity_backup_restore.xml|8|71751384f9d35d51": 1,
   "Warning|Overdraw|src/main/res/layout/inapp_product_layout.xml|10|78e0ba403f797a85": 1,
@@ -1076,5 +1072,9 @@
   "Warning|VectorPath|src/main/res/drawable/round_leak_add_24.xml|10|61a431e13d319c37": 1,
   "Warning|VectorPath|src/main/res/drawable/round_settings_24.xml|10|b87551bf568bcbdc": 1,
   "Warning|VectorPath|src/main/res/drawable/round_translate_24.xml|10|599dd2b87daf09e6": 1,
-  "Warning|VectorPath|src/main/res/drawable/round_wb_sunny_24.xml|10|3092a8d174dd8b56": 1
+  "Warning|VectorPath|src/main/res/drawable/round_wb_sunny_24.xml|10|3092a8d174dd8b56": 1,
+  "Warning|ObsoleteLintCustomCheck|jars|-|bc6dad7903aff6a2": 1,
+  "Warning|ObsoleteLintCustomCheck|jars|-|3eb9250a3b315632": 1,
+  "Warning|ObsoleteLintCustomCheck|jars|-|07af943d249ffaea": 1,
+  "Warning|ObsoleteLintCustomCheck|jars|-|4876f21e823b9206": 1
 }
