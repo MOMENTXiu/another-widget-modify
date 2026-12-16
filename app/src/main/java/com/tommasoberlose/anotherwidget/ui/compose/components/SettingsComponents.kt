@@ -20,12 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -374,8 +372,10 @@ fun SizeStepperRow(
 }
 
 /**
- * Short single-choice segmented selector (e.g., °C/°F, Off/Normal/Strong shadow, Left/Center/Right).
+ * Short single-choice selector using adaptive [FlowRow] wrapping (I07) so narrow screens and
+ * 200% font scale never crush or clip option labels.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> SegmentedChoiceRow(
     title: String,
@@ -395,16 +395,18 @@ fun <T> SegmentedChoiceRow(
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (optionValue, label) ->
-                SegmentedButton(
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { (optionValue, label) ->
+                FilterChip(
                     selected = optionValue == selected,
                     onClick = { onSelect(optionValue) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
-                ) {
-                    Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                )
             }
         }
     }

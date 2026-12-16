@@ -74,10 +74,11 @@ class AlignedWidget(val context: Context, val rightAligned: Boolean = false) {
         // Clock
         views = ClockWidget(context).updateClockView(views, appWidgetId)
 
-        // Setup listener: reserve & deduplicate transparent hotspots first, then fit body coherently (B06/I01)
+        // Setup listener: measure & layout root first so child dimensions are real, then reserve hotspots before body (B06/I01)
         try {
             val generatedBinding = generateWidgetView(typeface) ?: return null
 
+            BitmapHelper.measureAndLayoutView(generatedBinding.root, width = w)
             views = updateGridView(generatedBinding, views, appWidgetId, budget)
             RemoteViewsBitmapBudget.applyBitmap(
                 views = views,

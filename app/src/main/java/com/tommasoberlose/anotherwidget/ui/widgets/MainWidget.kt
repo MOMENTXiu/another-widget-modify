@@ -10,6 +10,8 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import androidx.viewbinding.ViewBinding
 import com.tommasoberlose.anotherwidget.R
@@ -20,6 +22,7 @@ import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.*
 import com.tommasoberlose.anotherwidget.receivers.*
+import com.tommasoberlose.anotherwidget.utils.isDarkTheme
 import com.tommasoberlose.anotherwidget.utils.toPixel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -61,6 +64,9 @@ open class MainWidget : AppWidgetProvider() {
         WeatherReceiver.setUpdates(context)
         LocationChangeReceiver.setUpdates(context)
         MediaPlayerHelper.updatePlayingMediaInfo(context)
+        if (Preferences.showGreetings) {
+            GreetingsHelper.toggleGreetings(context)
+        }
 
         if (Preferences.showEvents) {
             CalendarHelper.setEventUpdatesAndroidN(context)
@@ -251,6 +257,23 @@ open class MainWidget : AppWidgetProvider() {
                         RemoteViews(context.packageName, R.layout.the_widget_sans),
                         appWidgetId
                     )
+                    // B09: guarantee visible readable content even when showClock == false.
+                    if (!Preferences.showClock) {
+                        safeClockViews.setViewVisibility(R.id.time, View.VISIBLE)
+                        safeClockViews.setTextColor(R.id.time, ColorHelper.getFontColorRgb(context.isDarkTheme()))
+                        safeClockViews.setTextViewTextSize(
+                            R.id.time,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            Preferences.textMainSize.coerceIn(14f, 36f)
+                        )
+                        val clockPIntent = PendingIntent.getActivity(
+                            context,
+                            appWidgetId,
+                            IntentHelper.getCalendarIntent(context),
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        safeClockViews.setOnClickPendingIntent(R.id.time, clockPIntent)
+                    }
                     val refreshIntent = PendingIntent.getBroadcast(
                         context,
                         appWidgetId,

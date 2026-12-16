@@ -159,8 +159,11 @@ class WeatherConfigViewModel(
         _draft.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                val apiKeyToSave: String? = if (current.apiKeyEdited && !current.clearApiKey) {
-                    current.apiKey.trim()
+                // B03: Only overwrite stored key when user explicitly entered a non-blank replacement
+                // or explicitly marked clearApiKey; typing then deleting back to blank preserves stored key.
+                val trimmedKey = current.apiKey.trim()
+                val apiKeyToSave: String? = if (current.apiKeyEdited && !current.clearApiKey && trimmedKey.isNotEmpty()) {
+                    trimmedKey
                 } else {
                     null
                 }

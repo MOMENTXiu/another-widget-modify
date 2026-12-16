@@ -1,5 +1,6 @@
 package com.tommasoberlose.anotherwidget.ui.compose.screens
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -348,7 +350,12 @@ fun LiveWidgetPreviewSection(
         )
     }
 
-    val clockPattern = if (settings.showAMPMIndicator) "h:mm a" else "HH:mm"
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val clockPattern = when {
+        is24Hour -> "HH:mm"
+        settings.showAMPMIndicator -> "h:mm a"
+        else -> "h:mm"
+    }
     val clockLine = SimpleDateFormat(clockPattern, locale).format(Date(nowMillis))
     val align = when (settings.widgetAlign) {
         0 -> Alignment.Start
@@ -393,7 +400,14 @@ fun LiveWidgetPreviewSection(
             val secondarySummary = buildList {
                 if (settings.showWeather) {
                     if (settings.weatherIcon.isNotBlank()) {
-                        add("${settings.weatherTemp.roundToInt()}°${settings.weatherTempUnit}")
+                        val displayTemp = when {
+                            settings.weatherRealTempUnit == "C" && settings.weatherTempUnit == "F" ->
+                                settings.weatherTemp * 9f / 5f + 32f
+                            settings.weatherRealTempUnit == "F" && settings.weatherTempUnit == "C" ->
+                                (settings.weatherTemp - 32f) * 5f / 9f
+                            else -> settings.weatherTemp
+                        }
+                        add("${displayTemp.roundToInt()}°${settings.weatherTempUnit}")
                     } else if (settings.isManualLocation) {
                         add("${settings.customLocationAdd} (awaiting weather)")
                     } else {

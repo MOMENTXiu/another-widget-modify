@@ -103,6 +103,14 @@ class ComposeViewModelsTest {
         assertEquals(1L, vm.credentialsSavedEvent.value)
         assertEquals(1L, SettingsRepository.currentGeneration())
 
+        // Typing then deleting back to blank without explicit clearApiKey MUST also preserve stored key
+        vm.updateApiKey("temp")
+        vm.updateApiKey("")
+        vm.saveCredentials()
+        advanceUntilIdle()
+        assertEquals("existing-secret-key", store.storedApiKey)
+        assertTrue(repo.settings.value.hasQWeatherApiKey)
+
         // Explicit clear removes the stored key
         vm.markClearStoredApiKey()
         vm.saveCredentials()

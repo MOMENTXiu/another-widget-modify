@@ -156,6 +156,7 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         }
         observeConfigureOutcome()
 
+        val appCtx = applicationContext
         val callbacks = object : MainHostCallbacks {
             override fun hasCalendarPermission(): Boolean =
                 checkGrantedPermission(Manifest.permission.READ_CALENDAR)
@@ -260,7 +261,7 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
                 androidRestriction: Boolean
             ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
                 val effectiveKey = apiKey ?: Preferences.weatherProviderApiQWeather
-                val res = WeatherNetworkApi(this@MainActivity).verifyCredentials(host, effectiveKey, androidRestriction)
+                val res = WeatherNetworkApi(appCtx).verifyCredentials(host, effectiveKey, androidRestriction)
                 res.success to res.message
             }
 
@@ -319,13 +320,15 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-        val providerClass = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0) {
-            AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider?.className
+        val provider = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0) {
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
         } else {
             null
         }
-        val belongsToOurWidget = providerClass == MainWidget::class.java.name ||
-            providerClass == WideWidget::class.java.name
+        val belongsToOurWidget = provider != null &&
+            provider.packageName == packageName &&
+            (provider.className == MainWidget::class.java.name ||
+                provider.className == WideWidget::class.java.name)
 
         if (isConfigureAction && appWidgetId > 0 && belongsToOurWidget) {
             setResult(
@@ -334,7 +337,7 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             )
             sessionViewModel.onLaunchIntent(
                 appWidgetId = appWidgetId,
-                isWideWidget = providerClass == WideWidget::class.java.name
+                isWideWidget = provider?.className == WideWidget::class.java.name
             )
         } else {
             sessionViewModel.onLaunchIntent(

@@ -183,8 +183,17 @@ fun CalendarScreen(
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
                         title = "Look-ahead window",
-                        options = listOf(0 to "3h", 1 to "6h", 2 to "12h", 3 to "1d", 5 to "7d"),
-                        selected = settings.showUntil.let { if (it in listOf(0, 1, 2, 3, 5)) it else 1 },
+                        options = listOf(
+                            6 to "30m",
+                            7 to "1h",
+                            0 to "3h",
+                            1 to "6h",
+                            2 to "12h",
+                            3 to "1d",
+                            4 to "3d",
+                            5 to "7d"
+                        ),
+                        selected = settings.showUntil.coerceIn(0, 7),
                         onSelect = onSelectShowUntil
                     )
                     SettingsGroupDivider()
@@ -499,7 +508,12 @@ fun WeatherScreen(
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
                         title = "Weather icon pack",
-                        options = listOf(0 to "Google", 1 to "Default", 2 to "Min", 3 to "Mono"),
+                        options = listOf(
+                            Constants.WeatherIconPack.DEFAULT.rawValue to "Default",
+                            Constants.WeatherIconPack.MINIMAL.rawValue to "Minimal",
+                            Constants.WeatherIconPack.COOL.rawValue to "Cool",
+                            Constants.WeatherIconPack.GOOGLE_NEWS.rawValue to "Google News"
+                        ),
                         selected = settings.weatherIconPack.coerceIn(0, 3),
                         onSelect = onSelectIconPack
                     )

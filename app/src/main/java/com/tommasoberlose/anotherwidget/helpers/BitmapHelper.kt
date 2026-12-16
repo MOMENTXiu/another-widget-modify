@@ -12,6 +12,20 @@ import androidx.core.graphics.drawable.DrawableCompat
 
 object BitmapHelper {
 
+    /**
+     * Measures and lays out [view] at [width] so all child views obtain real non-zero layout
+     * bounds before transparent click-hotspot masks are generated (B06/I01).
+     */
+    fun measureAndLayoutView(view: View, width: Int) {
+        val safeWidth = width.coerceAtLeast(1)
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(safeWidth, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        view.measure(widthSpec, heightSpec)
+        val measuredW = view.measuredWidth.coerceIn(1, 16000)
+        val measuredH = view.measuredHeight.coerceIn(1, 16000)
+        view.layout(0, 0, measuredW, measuredH)
+    }
+
     fun getBitmapFromView(view: View, width: Int? = null, height: Int? = null, draw: Boolean = true): Bitmap {
         //Define a bitmap with the same size as the view
         val measuredWidth = View.MeasureSpec.makeMeasureSpec(width ?: view.width, if (width != null) View.MeasureSpec.EXACTLY else View.MeasureSpec.AT_MOST)

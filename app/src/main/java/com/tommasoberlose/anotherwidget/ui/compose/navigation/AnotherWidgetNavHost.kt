@@ -5,6 +5,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -83,14 +86,19 @@ fun AnotherWidgetNavHost(
     val credentialsSavedEvent by weatherViewModel.credentialsSavedEvent.collectAsStateWithLifecycle()
     val manualLocationClearedEvent by weatherViewModel.manualLocationClearedEvent.collectAsStateWithLifecycle()
 
+    var lastHandledCredentialsSaved by rememberSaveable { mutableLongStateOf(0L) }
+    var lastHandledManualCleared by rememberSaveable { mutableLongStateOf(0L) }
+
     LaunchedEffect(credentialsSavedEvent) {
-        if (credentialsSavedEvent > 0L) {
+        if (credentialsSavedEvent > lastHandledCredentialsSaved) {
+            lastHandledCredentialsSaved = credentialsSavedEvent
             callbacks.onWeatherCredentialsSaved()
         }
     }
 
     LaunchedEffect(manualLocationClearedEvent) {
-        if (manualLocationClearedEvent > 0L) {
+        if (manualLocationClearedEvent > lastHandledManualCleared) {
+            lastHandledManualCleared = manualLocationClearedEvent
             callbacks.onManualLocationCleared()
         }
     }
