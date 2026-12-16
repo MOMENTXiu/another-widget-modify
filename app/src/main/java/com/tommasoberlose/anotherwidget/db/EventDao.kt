@@ -20,6 +20,38 @@ interface EventDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun upsertSyncState(state: EventSyncStateEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertSyncStateIfAbsent(state: EventSyncStateEntity): Long
+
+    @Query(
+        """
+        UPDATE event_sync_state
+        SET selectedInstanceId = :instanceId,
+            selectedStartDate = :startDate,
+            selectedEventId = :eventId
+        WHERE singletonId = ${EventSyncStateEntity.SINGLETON_ID}
+        """
+    )
+    fun updateSelectionColumns(instanceId: Long, startDate: Long, eventId: Long): Int
+
+    @Transaction
+    fun updateSelection(instanceId: Long, startDate: Long, eventId: Long) {
+        val updated = updateSelectionColumns(instanceId, startDate, eventId)
+        if (updated == 0) {
+            val inserted = insertSyncStateIfAbsent(
+                EventSyncStateEntity(
+                    hasSynced = false,
+                    selectedInstanceId = instanceId,
+                    selectedStartDate = startDate,
+                    selectedEventId = eventId
+                )
+            )
+            if (inserted == -1L) {
+                updateSelectionColumns(instanceId, startDate, eventId)
+            }
+        }
+    }
+
     @Transaction
     fun replaceAll(events: List<EventEntity>) {
         deleteAll()

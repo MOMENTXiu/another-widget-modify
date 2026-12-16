@@ -33,13 +33,10 @@ class EventRepository(val context: Context) {
     }
 
     fun saveNextEventData(event: Event) {
-        val current = dao.getSyncState()
-        dao.upsertSyncState(
-            (current ?: EventSyncStateEntity()).copy(
-                selectedInstanceId = event.id,
-                selectedStartDate = event.startDate,
-                selectedEventId = event.eventID
-            )
+        dao.updateSelection(
+            instanceId = event.id,
+            startDate = event.startDate,
+            eventId = event.eventID
         )
         Preferences.nextEventId = event.eventID
     }
@@ -57,7 +54,7 @@ class EventRepository(val context: Context) {
             legacyNextEventId = Preferences.nextEventId
         )
 
-        applySelectionResult(result, hasSynced)
+        applySelectionResult(result)
         return result.event
     }
 
@@ -74,7 +71,7 @@ class EventRepository(val context: Context) {
             cursor = state.toCursor(),
             legacyNextEventId = Preferences.nextEventId
         )
-        applySelectionResult(result, hasSynced)
+        applySelectionResult(result)
         UpdatesReceiver.setUpdates(context)
         MainWidget.updateWidget(context, "calendar_update")
     }
@@ -88,7 +85,7 @@ class EventRepository(val context: Context) {
             cursor = state.toCursor(),
             legacyNextEventId = Preferences.nextEventId
         )
-        applySelectionResult(result, hasSynced)
+        applySelectionResult(result)
         UpdatesReceiver.setUpdates(context)
         MainWidget.updateWidget(context, "calendar_update")
     }
@@ -108,19 +105,16 @@ class EventRepository(val context: Context) {
             .applyFilters()
     }
 
-    private fun applySelectionResult(result: EventSelectionEngine.SelectionResult, hasSynced: Boolean) {
+    private fun applySelectionResult(result: EventSelectionEngine.SelectionResult) {
         if (result.shouldResetLegacyPrefs) {
             resetNextEventData()
         }
         val updatedCursor = result.updatedCursor
         if (updatedCursor != null) {
-            dao.upsertSyncState(
-                EventSyncStateEntity(
-                    hasSynced = hasSynced,
-                    selectedInstanceId = updatedCursor.instanceId,
-                    selectedStartDate = updatedCursor.startDate,
-                    selectedEventId = updatedCursor.eventId
-                )
+            dao.updateSelection(
+                instanceId = updatedCursor.instanceId,
+                startDate = updatedCursor.startDate,
+                eventId = updatedCursor.eventId
             )
             if (result.event != null && Preferences.nextEventId != result.event.eventID) {
                 Preferences.nextEventId = result.event.eventID

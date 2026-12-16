@@ -144,20 +144,20 @@ class UpdateCalendarService : Service() {
                                 } catch (ignored: Exception) {
                                 }
                             }
-                        }
 
-                        val sortedEvents = eventList.sortEvents()
-                        val filteredEventList = sortedEvents
-                            .applyFilters()
+                            val sortedEvents = eventList.sortEvents()
+                            val filteredEventList = sortedEvents
+                                .applyFilters()
 
-                        if (filteredEventList.isEmpty()) {
-                            eventRepository.resetNextEventData()
-                            eventRepository.clearEvents()
-                        } else {
-                            eventRepository.saveEvents(
-                                sortedEvents
-                            )
-                            eventRepository.saveNextEventData(filteredEventList.first())
+                            if (filteredEventList.isEmpty()) {
+                                eventRepository.resetNextEventData()
+                                eventRepository.clearEvents()
+                            } else {
+                                eventRepository.saveEvents(
+                                    sortedEvents
+                                )
+                                eventRepository.saveNextEventData(filteredEventList.first())
+                            }
                         }
                     } catch (ignored: java.lang.Exception) {
 

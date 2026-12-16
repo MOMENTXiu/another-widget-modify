@@ -1,7 +1,10 @@
 package com.tommasoberlose.anotherwidget
 
+import com.tommasoberlose.anotherwidget.db.EventDao
+import com.tommasoberlose.anotherwidget.db.EventEntity
 import com.tommasoberlose.anotherwidget.db.EventSelectionEngine
 import com.tommasoberlose.anotherwidget.db.EventSelectionEngine.Cursor
+import com.tommasoberlose.anotherwidget.db.EventSyncStateEntity
 import com.tommasoberlose.anotherwidget.models.Event
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,5 +80,83 @@ class EventSelectionEngineTest {
         )
         assertEquals(201L, result.event?.id)
         assertEquals(10L, result.updatedCursor?.eventId)
+    }
+
+    @Test
+    fun updateSelectionNeverDowngradesHasSyncedFlag() {
+        var row: EventSyncStateEntity? = EventSyncStateEntity(
+            hasSynced = true,
+            selectedInstanceId = 101L,
+            selectedStartDate = t1,
+            selectedEventId = 42L
+        )
+        val fakeDao = object : EventDao {
+            override fun deleteAll() = Unit
+            override fun insertAll(events: List<EventEntity>) = Unit
+            override fun getSyncState(): EventSyncStateEntity? = row
+            override fun upsertSyncState(state: EventSyncStateEntity) { row = state }
+            override fun insertSyncStateIfAbsent(state: EventSyncStateEntity): Long {
+                return if (row == null) {
+                    row = state
+                    1L
+                } else {
+                    -1L
+                }
+            }
+            override fun updateSelectionColumns(instanceId: Long, startDate: Long, eventId: Long): Int {
+                val cur = row ?: return 0
+                row = cur.copy(
+                    selectedInstanceId = instanceId,
+                    selectedStartDate = startDate,
+                    selectedEventId = eventId
+                )
+                return 1
+            }
+            override fun findFirstByEventId(eventId: Long): EventEntity? = null
+            override fun getFutureEvents(now: Long): List<EventEntity> = emptyList()
+            override fun getEventsWithinLimit(now: Long, limit: Long): List<EventEntity> = emptyList()
+        }
+
+        // Update selection on an already-synced row -> hasSynced must remain true
+        fakeDao.updateSelection(instanceId = 102L, startDate = t2, eventId = 42L)
+        assertTrue("Selection update must never downgrade hasSynced", row!!.hasSynced)
+        assertEquals(102L, row!!.selectedInstanceId)
+        assertEquals(t2, row!!.selectedStartDate)
+
+        // Simulate race where updateSelectionColumns returns 0, then concurrent sync inserts hasSynced=true
+        row = null
+        var firstUpdateAttempt = true
+        val racyDao = object : EventDao {
+            override fun deleteAll() = Unit
+            override fun insertAll(events: List<EventEntity>) = Unit
+            override fun getSyncState(): EventSyncStateEntity? = row
+            override fun upsertSyncState(state: EventSyncStateEntity) { row = state }
+            override fun insertSyncStateIfAbsent(state: EventSyncStateEntity): Long {
+                // Concurrent sync won the insert with hasSynced = true
+                row = EventSyncStateEntity(hasSynced = true)
+                return -1L
+            }
+            override fun updateSelectionColumns(instanceId: Long, startDate: Long, eventId: Long): Int {
+                if (firstUpdateAttempt) {
+                    firstUpdateAttempt = false
+                    return 0
+                }
+                val cur = row ?: return 0
+                row = cur.copy(
+                    selectedInstanceId = instanceId,
+                    selectedStartDate = startDate,
+                    selectedEventId = eventId
+                )
+                return 1
+            }
+            override fun findFirstByEventId(eventId: Long): EventEntity? = null
+            override fun getFutureEvents(now: Long): List<EventEntity> = emptyList()
+            override fun getEventsWithinLimit(now: Long, limit: Long): List<EventEntity> = emptyList()
+        }
+
+        racyDao.updateSelection(instanceId = 103L, startDate = t3, eventId = 99L)
+        assertTrue("Concurrent sync hasSynced=true must survive selection retry", row!!.hasSynced)
+        assertEquals(103L, row!!.selectedInstanceId)
+        assertEquals(99L, row!!.selectedEventId)
     }
 }
