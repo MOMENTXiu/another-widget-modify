@@ -1,36 +1,31 @@
-apply plugin: 'com.android.application'
-apply plugin: 'com.google.gms.google-services'
-
-// Apply the Crashlytics Gradle plugin
-apply plugin: 'com.google.firebase.crashlytics'
-
-apply plugin: 'kotlin-android'
-apply plugin: 'kotlin-kapt'
-
-apply plugin: 'realm-android'
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'com.google.devtools.ksp'
+}
 
 def apikeyPropertiesFile = rootProject.file("apikey.properties")
 def apikeyProperties = new Properties()
-apikeyProperties.load(new FileInputStream(apikeyPropertiesFile))
+if (apikeyPropertiesFile.exists()) {
+    apikeyProperties.load(new FileInputStream(apikeyPropertiesFile))
+}
+def googleApiKey = apikeyProperties.getProperty('GOOGLE_API_KEY', '""')
 
 android {
-
-    compileSdkVersion 31
-    buildToolsVersion "29.0.3"
+    namespace "com.tommasoberlose.anotherwidget"
+    compileSdk 37
 
     defaultConfig {
         // Deliberately different from the source package (com.tommasoberlose.anotherwidget) so this
         // fork installs side by side with the Play Store build instead of replacing it.
         applicationId "cc.hikamous.anotherwidget"
-        minSdkVersion 23
-        targetSdkVersion 30
+        minSdk 36
+        targetSdk 37
         versionCode 139
         versionName "2.3.4-hikamod.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GOOGLE_API_KEY", apikeyProperties['GOOGLE_API_KEY'])
-
-        renderscriptSupportModeEnabled true
+        buildConfigField("String", "GOOGLE_API_KEY", googleApiKey)
     }
 
     buildTypes {
@@ -41,105 +36,115 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "1.8"
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_1_8.toString()
-    }
-
-    packagingOptions {
-        exclude 'META-INF/DEPENDENCIES'
+    packaging {
+        jniLibs {
+            // androidx.graphics:graphics-path bundles libandroidx.graphics.path.so only for API < 34;
+            // with minSdk 36, PathIterator uses the Android 14+ platform API and never loads this .so.
+            excludes += '**/libandroidx.graphics.path.so'
+        }
+        resources {
+            excludes += 'META-INF/DEPENDENCIES'
+        }
     }
 
     buildFeatures {
+        buildConfig = true
+        compose = true
         dataBinding = true
         viewBinding = true
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
-    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
-    testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'androidx.test.ext:junit:1.1.2'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.3.0'
 
-    // UI
-    implementation 'androidx.appcompat:appcompat:1.2.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.0.4'
-    implementation 'com.google.android.material:material:1.3.0'
-    implementation 'androidx.browser:browser:1.3.0'
+    // Testing
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+
+    // Core & Legacy UI (retained during progressive Compose migration)
+    implementation 'androidx.core:core-ktx:1.19.1'
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.activity:activity-ktx:1.13.0'
+    implementation 'androidx.fragment:fragment-ktx:1.9.1'
+    implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
+    implementation 'com.google.android.material:material:1.14.0'
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'androidx.palette:palette-ktx:1.0.0'
     implementation 'net.idik:slimadapter:2.1.2'
     implementation 'com.google.android:flexbox:2.0.1'
     implementation 'com.kyleduo.switchbutton:library:2.0.3'
-
-    // Lifecycle
-    implementation 'androidx.lifecycle:lifecycle-extensions:2.2.0'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.3.1'
-    implementation 'androidx.lifecycle:lifecycle-extensions:2.2.0'
-
-    implementation "androidx.work:work-runtime-ktx:2.5.0"
-
-    // EventBus
-    implementation 'org.greenrobot:eventbus:3.2.0'
-
-    // Navigation
-    implementation 'androidx.navigation:navigation-fragment-ktx:2.3.5'
-    implementation 'androidx.navigation:navigation-ui-ktx:2.3.5'
-
-    // Other
-    implementation 'androidx.multidex:multidex:2.0.1'
-    implementation 'net.danlew:android.joda:2.10.9'
-    implementation 'me.everything:providers-android:1.0.1'
     implementation 'com.github.warkiz.widget:indicatorseekbar:2.1.2'
 
-    //Glide
-    implementation 'com.github.bumptech.glide:glide:4.12.0'
-    kapt 'com.github.bumptech.glide:compiler:4.11.0'
+    // Jetpack Compose (Material 3)
+    implementation platform('androidx.compose:compose-bom:2026.06.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.material3:material3'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
+    implementation 'androidx.navigation:navigation-compose:2.10.2'
 
-    // Fitness
+    // Lifecycle
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1'
+    implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.11.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.11.1'
+
+    // WorkManager
+    implementation 'androidx.work:work-runtime-ktx:2.12.0'
+
+    // Room (replaces Realm; zero .so native libraries)
+    def room_version = '2.8.5'
+    implementation "androidx.room:room-runtime:$room_version"
+    implementation "androidx.room:room-ktx:$room_version"
+    ksp "androidx.room:room-compiler:$room_version"
+
+    // EventBus
+    implementation 'org.greenrobot:eventbus:3.3.1'
+
+    // Navigation (Fragment-based retained until Milestone 3 Compose screen migration)
+    implementation 'androidx.navigation:navigation-fragment-ktx:2.10.2'
+    implementation 'androidx.navigation:navigation-ui-ktx:2.10.2'
+
+    // Calendar & Time
+    implementation 'net.danlew:android.joda:2.10.9'
+    implementation 'me.everything:providers-android:1.0.1'
+
+    // Image loading
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
+
+    // Fitness & ActivityRecognition (Google Fit step counter)
     implementation 'com.google.android.gms:play-services-fitness:20.0.0'
     implementation 'com.google.android.gms:play-services-auth:19.0.0'
-
-    //Weather
-    // play-services-location is kept for ActivityRecognition (the Google Fit step counter).
-    // The weather location path uses android.location.LocationManager instead.
     implementation 'com.google.android.gms:play-services-location:18.0.0'
 
-    // Billing
-    implementation 'com.android.billingclient:billing:3.0.3'
-    implementation 'com.android.billingclient:billing-ktx:3.0.3'
-
-    // KTX
-    implementation "androidx.core:core-ktx:1.3.2"
-    implementation "androidx.lifecycle:lifecycle-livedata-ktx:2.3.1"
-    implementation "androidx.palette:palette-ktx:1.0.0"
-    implementation 'androidx.core:core-ktx:1.3.2'
-
-    //Retrofit
+    // Retrofit & Networking
     implementation 'com.squareup.retrofit2:retrofit:2.9.0'
-    implementation 'com.google.code.gson:gson:2.8.6'
+    implementation 'com.google.code.gson:gson:2.10.1'
     implementation 'com.squareup.retrofit2:converter-gson:2.9.0'
-    implementation 'com.squareup.okhttp3:logging-interceptor:4.9.0'
-    implementation "com.github.haroldadmin:NetworkResponseAdapter:4.0.1"
+    implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
+    implementation 'com.github.haroldadmin:NetworkResponseAdapter:4.0.1'
 
-    //Coroutines
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.4.1'
-
-    // Add the Firebase SDK for Crashlytics.
-    implementation 'com.google.firebase:firebase-crashlytics:17.4.1'
+    // Coroutines
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 
     // Preferences
     implementation 'com.chibatching.kotpref:kotpref:2.13.1'
     implementation 'com.chibatching.kotpref:livedata-support:2.13.1'
-    implementation 'androidx.preference:preference-ktx:1.1.1'
+    implementation 'androidx.preference:preference-ktx:1.2.1'
 
     // Permissions
     implementation 'com.karumi:dexter:6.2.1'

@@ -1,47 +1,20 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
-
-buildscript {
-    ext.kotlin_version = '1.4.32'
-    repositories {
-        // jcenter() is dead: it now just redirects to Maven Central, which is missing artifacts this
-        // project needs (slimadapter, switchbutton, providers-android). The Aliyun mirrors still have
-        // them and are far more reliable than dl.google.com from mainland China.
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        google()
-        maven { url 'https://jitpack.io' }
-        mavenCentral()
-
-    }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:4.2.0'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
-        classpath 'com.google.gms:google-services:4.3.5'
-
-        // Add the Crashlytics Gradle plugin.
-        classpath 'com.google.firebase:firebase-crashlytics-gradle:2.5.2'
-
-        classpath 'io.realm:realm-gradle-plugin:10.4.0'
-
-        // NOTE: Do not place your application dependencies here; they belong
-        // in the individual module build.gradle files
-    }
+plugins {
+    id 'com.android.application' version '9.5.3' apply false
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10' apply false
+    id 'com.google.devtools.ksp' version '2.3.15' apply false
 }
 
 allprojects {
     repositories {
-        // jcenter() is dead: it now just redirects to Maven Central, which is missing artifacts this
-        // project needs (slimadapter, switchbutton, providers-android). The Aliyun mirrors still have
-        // them and are far more reliable than dl.google.com from mainland China.
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
         google()
-        maven { url 'https://jitpack.io' }
         mavenCentral()
-
+        maven { url 'https://jitpack.io' }
+        // Legacy JCenter artifacts (slimadapter, switchbutton, providers-android) still hosted on Aliyun mirror
+        maven { url 'https://maven.aliyun.com/repository/public' }
     }
 }
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
 }

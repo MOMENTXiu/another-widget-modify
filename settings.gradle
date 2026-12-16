@@ -1,2 +1,10 @@
-rootProject.name='Another Widget'
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'Another Widget'
 include ':app'
