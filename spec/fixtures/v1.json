@@ -1,0 +1,18 @@
+{
+  "format": "another-widget-backup",
+  "version": 1,
+  "createdAt": "2025-01-01T00:00:00Z",
+  "appVersion": "2.3.4-hikamod.1",
+  "preferences": {
+    "customLocationAdd": "Fixture",
+    "customLocationLat": "-12.5",
+    "customLocationLon": "34.5",
+    "widgetAlign": 1,
+    "showClock": true,
+    "calendarFilter": " 12,17",
+    "clockTextSize": 16,
+    "customFont": 0,
+    "showWeather": "true",
+    "unknownFutureKey": 5
+  }
+}
