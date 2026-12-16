@@ -8,7 +8,6 @@ import android.util.Log
 import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 
 object BitmapHelper {
@@ -40,12 +39,10 @@ object BitmapHelper {
         }
 
         if (draw) {
-            FirebaseCrashlytics.getInstance().setCustomKey("WIDTH SPEC", measuredWidth)
-            FirebaseCrashlytics.getInstance().setCustomKey("HEIGHT SPEC", measuredHeight)
-            FirebaseCrashlytics.getInstance().setCustomKey("VIEW measuredWidth", view.measuredWidth)
-            FirebaseCrashlytics.getInstance().setCustomKey("VIEW measuredHeight", view.measuredHeight)
-            FirebaseCrashlytics.getInstance().setCustomKey("WIDGET final width", measuredWidth)
-            FirebaseCrashlytics.getInstance().setCustomKey("WIDGET final height", view.measuredHeight)
+            DebugLogger.d(
+                "BitmapHelper",
+                "measure spec=($measuredWidth,$measuredHeight) view=(${view.measuredWidth},${view.measuredHeight}) final=($widgetWidth,$widgetHeight)"
+            )
         }
 
         return try {
@@ -64,7 +61,8 @@ object BitmapHelper {
             }
             btm
         } catch (ex: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(ex)
+            Log.e("BitmapHelper", "Failed to render bitmap from view", ex)
+            DebugLogger.w("BitmapHelper", "Failed to render bitmap from view: ${ex.message}")
             Bitmap.createBitmap(5, 5, Bitmap.Config.ALPHA_8)
         }
     }
