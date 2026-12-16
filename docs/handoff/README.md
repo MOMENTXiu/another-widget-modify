@@ -2,15 +2,15 @@
 
 ## 快照与目标
 
-2026-12-16，main，Phase 0.5。项目是自维护 Fork。现阶段交接可独立复现的旧版行为、规格、测试和验收边界。原 Android 17 增量升级、依赖更换和 UI 重构暂缓。没有启动实现集群。
+2026-12-16，`main` = `c33254a`，tag `v2.3.5-hikamod.1`（`versionCode 140`）。项目是自维护 Fork。已完成 M1–M3 现代化重构（`compileSdk 37 / targetSdk 37 / minSdk 36`、Gradle 9.6 / AGP 9.5.3 / Kotlin 2.2 / Room 替代 Realm / 纯软件阴影 / Jetpack Compose M3 Expressive 配置页与真实微件预览 / EN+简中+繁中三语 / Target 37 调度与权限流），经多轮 Codex Headless（`gpt-6.3-astra`, `high`）独立审查与 Android 17 真机验证后合入 `main` 并推送 `origin`。
 
 ## 接手顺序
 
-1. [项目状态](PROJECT_STATE.md) → [约束](CONSTRAINTS.md) → [决策](DECISIONS.md) → [S00 决议](S00_DECISION_RECORD.md)。先区分用户要求、旧行为和未确认提案。
-2. [架构索引](ARCHITECTURE.md) → [产品规格](../../spec/README.md) → [场景表](../../spec/ACCEPTANCE.md)。按领域进入源代码。
+1. [项目状态](PROJECT_STATE.md) → [约束](CONSTRAINTS.md) → [决策](DECISIONS.md) → [S00 决议](S00_DECISION_RECORD.md)。
+2. [架构索引](ARCHITECTURE.md) → [四层架构蓝图](CLIENT_ARCHITECTURE_BLUEPRINT.md) → [产品规格](../../spec/README.md) → [场景表](../../spec/ACCEPTANCE.md)。
 3. [Before 复现](BASELINE.md) → [实测与缺口](VALIDATION.md) → [设备 SOP](DEVICE_SOP.md) → [已知问题](KNOWN_ISSUES.md)。
 4. [执行顺序](EXECUTION_PLAN.md) → [工作包](WORK_PACKAGES.md) → [独立评审](REVIEW.md) → [就绪报告](READINESS.md)。
 
-## 已完成与下一步
+## 历史基线说明
 
-Phase 0 的八份审计文件由 b8b0a47 固定。经用户授权，原 11 项未提交工作整体进入 1f4004c。其后的 Phase 0.5 只增加测试、CI、证据和说明。引入新代码前，先用本次交接版本复建参考，再由用户决定后续路线。不得把 [旧迁移建议](../modernization/06-migration-plan.md) 直接当任务单。
+Phase 0 的八份审计文件由 `b8b0a47` 固定，Before 参考基线由 `1f4004c` 固定，`baseline/`、`spec/` 与 `qa/` 保持只读对照。后续新需求在 `main` 基础上开独立分支/worktree 推进，并保持 129+ JVM 单测、`lintVitalRelease`、`qa/contracts.py` 与 16 KB `zipalign` 全绿。

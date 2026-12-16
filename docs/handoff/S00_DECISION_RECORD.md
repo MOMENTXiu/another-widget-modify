@@ -1,8 +1,8 @@
-# S00 规格仲裁与路线决议（草案 · 待审阅）
+# S00 规格仲裁与路线决议（已冻结并落地）
 
-**状态**：已由用户经 `/grill-me` 逐项拍板路线，待最终审阅冻结后启动 S01。  
-**基准提交**：`31d4886`（Before 参考固定 `1f4004c`）。  
-**范围**：解决 [DECISIONS.md](DECISIONS.md) 中 `D07`、`D08` 及 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) 中 `K01`、`K03`–`K09` 的路线与产品裁决，不直接修改 `baseline/` 或 `qa/` 保护门槛。
+**状态**：2026-12-16 已冻结并通过 M1–M3 实现、Codex Headless（`gpt-6.3-astra`, `high`）多轮独立审查与 Android 17 真机验证，合入 `main`（`c33254a` / `v2.3.5-hikamod.1`，`versionCode 140`）。  
+**基准提交**：Before 参考固定 `1f4004c`，S00 冻结提交 `82370f1`，合并交付提交 `c33254a`。  
+**范围**：记录 [DECISIONS.md](DECISIONS.md) 中 `D07`、`D08` 及 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) 中 `K01`、`K03`–`K09` 的路线与产品裁决，未改动 `baseline/`、`spec/` 或 `qa/` 保护门槛。
 
 ---
 

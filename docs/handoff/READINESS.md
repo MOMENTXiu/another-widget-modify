@@ -1,20 +1,18 @@
-# Swarm Readiness Report
+# Modernization Readiness & Release Status
 
-**已具备交接、离线评审和受控复现条件。新版实现尚未授权。**
+**2026-12-16：`v2.3.5-hikamod.1`（`versionCode 140` / `c33254a`）已完成 M1–M3 重构、多轮 Codex Headless 独立审查与 Android 17 真机调试，已合入 `main` 并推送 `origin`。**
 
 | 检查面 | 状态 | 判据 |
 |---|---|---|
-| 可定位参考版本 | PASS | 已包含原差异，按 tree 和文件清单校验。两套 Provider 可绑定 |
-| 产品契约与测试接口 | PASS | 117 ID、功能、跨域规则、场景、历史缺陷和未确认假设可定位。覆盖边界明示 |
-| 独立协作 | PASS | [任务表](WORK_PACKAGES.md) 已定义接口和写入边界，[审查表](REVIEW.md) 明确角色隔离 |
-| Legacy 工程链 | PASS | 本地规则能识别历史失败并拦截负控。通过策略检查不代表 Release 合格 |
-| Release、Lint 和原生兼容 | KNOWN_FAILURE | 见 [验证报告](VALIDATION.md) 和系统 16 KB 警告 |
-| 云端 Runner、HyperOS、真实数据升级、最终发布 | NOT_VERIFIED | 需要实际环境、用户授权和独立验收 |
+| 可定位参考版本 | PASS | Before 固定 `1f4004c`；现役发布 `c33254a`（tag `v2.3.5-hikamod.1`） |
+| 产品契约与保护资产 | PASS | `python3 -B qa/contracts.py` PASS；双 Provider 与 117 偏好键完整保留 |
+| 构建、单测与 Release Lint | PASS | `assembleDebug testDebugUnitTest assembleRelease` PASS（**129/129** JVM 单测，`lintVitalRelease` 0 Fatal） |
+| 16 KB 原生合规 | PASS | 0 历史 Realm/RS `.so`；Debug/Release 通过 `zipalign -c -P 16 -v 4`；Android 17 真机 `pageSizeCompat=0` |
+| 真机核心与选择页验证 | PASS | Android 17 真机 `7c451aa7` 覆盖安装、冷启动、Compose 主/子页、三语、权限与 7 个 `SlimAdapter` 选择页均 0 崩溃 |
+| 云端 CI 适配与正式签名发布 | PENDING | `.github/workflows` 仍为旧 JDK 11 / legacy 配置，待按 JDK 21 / modern 门禁单独升级；正式签名打包另行授权 |
 
-## 后续决定
+## 后续事项
 
-1. **路线决议（S00 草案已完成）**：用户已通过 `/grill-me` 明确 D07/D08 路线（`compile 37 / target 37 / min 36`、Room 替代 Realm 与 RS 达成零 `.so`、桌面保持 RemoteViews、配置页采纳 05 设计稿并改用 Jetpack Compose M3 Expressive + 动态取色、清理 Billing 与占位 Firebase、K01/K05/K06/K07 纳入本轮修复），详见 [S00 决议](S00_DECISION_RECORD.md)。
-2. **远端 CI 状态**：第六轮云端运行 `49727715149` 已复核，仍有 3 条托管 Runner 下的 `ObsoleteLintCustomCheck` 指纹差异与云端模拟器启动超时，已在 [VALIDATION.md](VALIDATION.md) 如实登记，不计作通过。
-3. **下一步放行**：待用户审阅冻结 [S00 决议](S00_DECISION_RECORD.md) 后，授权在独立 worktree 启动 `S01`（K01 资源修复 + API 37 / AGP 9 / Room / Compose 构建基座）。
-
-独立 reviewer 的第一轮建议从双绑定、数据恢复、后台资格和 16 KB 警告入手，按 [证据入口](BASELINE.md) 在独立工作区重跑。所有剩余设备项见 [手册](DEVICE_SOP.md)。
+1. 按需将 `.github/workflows` 从旧 JDK 11 / legacy 门禁升级为 JDK 21 / SDK 37 / modern 门禁（K09）。
+2. 按需在独立任务中移除 Room `allowMainThreadQueries()` 临时桥接、补跑无 HVF 限制环境下的 A17 模拟器回归。
+3. 清理已合入的临时 worktree（`/Volumes/Memo_Temp/Dev/Projects/aw-modernization`）与本地分支 `modernize/s01-foundation`（待用户确认）。

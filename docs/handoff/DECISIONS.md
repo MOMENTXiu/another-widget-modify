@@ -8,5 +8,5 @@
 | D04 | 采用 TSV 稳定 ID、标准 Python、现有 JUnit 与 AndroidJUnitRunner、GitHub Actions | Phase 0.5 工程选择。未更换任何应用依赖 |
 | D05 | 139 → 同代码测试版 140 验证升级流程，纯测试 init script，不占用正式发版编号 | 实验选择，不含跨 schema 或真实用户数据 |
 | D06 | 历史缺陷逐项比较，桌面像素与应用参考截图分开 | 工程策略，跨指纹阈值待更多设备校准 |
-| D07 | `compile 37 / target 37 / min 36`；迁至 Room 并彻底移除 Realm 与 RS（零 `.so`）；桌面保持 RemoteViews；配置页采用 Jetpack Compose（Material 3 Expressive + 动态取色）并采纳 [05 设计稿](../modernization/05-ui-design-proposal.md) 信息架构；移除 Play Billing 内购与占位 Firebase/Crashlytics（保留本地诊断日志，Google Fit 按需评估） | 用户已拍板（见 [S00 决议](S00_DECISION_RECORD.md)），待审阅冻结 |
-| D08 | K01 Release 资源、K05 字号与备份边界、K06/K07 调度与候选缺陷全部纳入本轮修复并同步更新契约；先落 S00 决议并经用户审阅后再开 S01 worktree | 用户已拍板原则（见 [S00 决议](S00_DECISION_RECORD.md)），待最终放行 S01 |
+| D07 | `compile 37 / target 37 / min 36`；迁至 Room 并彻底移除 Realm 与 RS（0 历史 `.so`，仅留 Google 16 KB 对齐 `libandroidx.graphics.path.so`）；桌面保持 RemoteViews；配置页采用 Jetpack Compose（Material 3 Expressive + 动态取色 + 首页/外观实时预览 + EN/zh-CN/zh-TW 三语）并采纳 [05 设计稿](../modernization/05-ui-design-proposal.md) 信息架构；移除 Play Billing 内购与占位 Firebase/Crashlytics（保留本地诊断日志） | 已落地并合入 `main`（`v2.3.5-hikamod.1` / `c33254a`，2026-12-16） |
+| D08 | K01 Release 资源、K05 字号与备份边界、K06/K07 调度与候选缺陷全部修复并经多轮 Codex Headless（`gpt-6.3-astra`, `high`）独立审查签收 | 已落地并合入 `main`（`v2.3.5-hikamod.1` / `c33254a`，2026-12-16） |
