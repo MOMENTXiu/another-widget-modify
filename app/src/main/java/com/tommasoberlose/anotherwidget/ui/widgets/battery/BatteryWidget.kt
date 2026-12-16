@@ -448,6 +448,9 @@ class BatteryWidget : AppWidgetProvider() {
             device: BatteryDeviceSnapshot,
             style: BatteryAccentStyle
         ): Pair<Int, Int> {
+            if (device.batteryLevel == null) {
+                return R.color.m3_bat_track_bg to R.color.m3_bat_on_surface
+            }
             if (device.isLowBattery) {
                 return R.color.m3_bat_low_fill to R.color.m3_bat_low_on_fill
             }
@@ -465,8 +468,8 @@ class BatteryWidget : AppWidgetProvider() {
         @DrawableRes
         fun iconForDeviceType(type: BatteryDeviceType): Int = when (type) {
             BatteryDeviceType.PHONE -> R.drawable.ic_m3_bat_phone
-            BatteryDeviceType.HEADPHONES -> R.drawable.ic_m3_bat_headphones
-            BatteryDeviceType.EARBUDS -> R.drawable.ic_m3_bat_earbuds
+            BatteryDeviceType.HEADPHONES,
+            BatteryDeviceType.EARBUDS -> R.drawable.ic_m3_bat_headphones
             BatteryDeviceType.WATCH -> R.drawable.ic_m3_bat_watch
             BatteryDeviceType.SPEAKER -> R.drawable.ic_m3_bat_speaker
             BatteryDeviceType.KEYBOARD -> R.drawable.ic_m3_bat_keyboard

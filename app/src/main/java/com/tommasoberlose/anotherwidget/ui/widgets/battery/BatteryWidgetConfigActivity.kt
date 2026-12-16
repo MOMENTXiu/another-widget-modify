@@ -432,6 +432,7 @@ private fun BatteryPreviewTile(
         else -> MaterialTheme.colorScheme.secondaryContainer
     }
     val onFillColor = when {
+        device.batteryLevel == null -> MaterialTheme.colorScheme.onSurface
         device.isLowBattery -> MaterialTheme.colorScheme.onErrorContainer
         device.isLocalPhone || accentStyle == BatteryAccentStyle.UNIFORM_PRIMARY ->
             MaterialTheme.colorScheme.onPrimaryContainer
