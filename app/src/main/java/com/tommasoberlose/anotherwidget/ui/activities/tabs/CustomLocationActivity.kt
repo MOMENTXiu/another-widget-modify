@@ -64,7 +64,7 @@ class CustomLocationActivity : AppCompatActivity() {
                 override fun onInject(item: Address, injector: IViewInjector<*>) {
                 injector.text(R.id.text, item.getAddressLine(0) ?: "")
                 injector.clicked(R.id.item) {
-                    DebugLogger.d("LocationSettings", "manual location selected lat=${item.latitude} lon=${item.longitude}")
+                    DebugLogger.d("LocationSettings", "manual location selected")
                     val commitManual: () -> Unit = {
                         Preferences.bulk {
                             customLocationLat = item.latitude.toString()
@@ -133,7 +133,7 @@ class CustomLocationActivity : AppCompatActivity() {
     private fun requirePermission() {
         Dexter.withContext(this)
             .withPermissions(
-                Manifest.permission.ACCESS_FINE_LOCATION
+                Manifest.permission.ACCESS_COARSE_LOCATION
             ).withListener(object: MultiplePermissionsListener {
                 override fun onPermissionsChecked(report: MultiplePermissionsReport?) {
                     report?.let {

@@ -48,6 +48,14 @@
         <activity android:name=".ui.activities.tabs.AppNotificationsFilterActivity" android:exported="false" android:launchMode="singleInstance" android:screenOrientation="portrait" />
         <activity android:name=".ui.activities.tabs.MediaInfoFormatActivity" android:exported="false" android:launchMode="singleInstance" android:screenOrientation="portrait" />
         <activity android:name=".ui.activities.tabs.TimeZoneSelectorActivity" android:exported="false" android:launchMode="singleInstance" android:screenOrientation="portrait" />
+        <activity
+            android:name=".ui.widgets.weather.M3WeatherWidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".ui.widgets.MainWidget"
@@ -72,6 +80,42 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/wide_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ui.widgets.weather.WeatherExpressiveWidget"
+            android:label="@string/m3_widget_expressive_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_expressive_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ui.widgets.weather.WeatherCompactWidget"
+            android:label="@string/m3_widget_compact_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_compact_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ui.widgets.weather.WeatherExtendedWidget"
+            android:label="@string/m3_widget_extended_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_extended_widget_info" />
         </receiver>
         <receiver
             android:name=".receivers.NewCalendarEventReceiver"

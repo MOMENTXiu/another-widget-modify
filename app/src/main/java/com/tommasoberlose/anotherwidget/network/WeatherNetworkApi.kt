@@ -6,7 +6,11 @@ import com.chibatching.kotpref.Kotpref
 import com.google.gson.internal.LinkedTreeMap
 import com.haroldadmin.cnradapter.NetworkResponse
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyEngine
+import com.tommasoberlose.anotherwidget.core.location.WeatherQueryLocation
+import com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache
 import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
+import com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.CachedWeatherForecast
@@ -14,6 +18,7 @@ import com.tommasoberlose.anotherwidget.helpers.CachedWeatherHour
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 import com.tommasoberlose.anotherwidget.helpers.LocationChangePolicy
+import com.tommasoberlose.anotherwidget.helpers.LocationHelper
 import com.tommasoberlose.anotherwidget.helpers.WeatherCache
 import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
 import com.tommasoberlose.anotherwidget.network.repository.QWeatherAuth
@@ -58,14 +63,14 @@ class WeatherNetworkApi(val context: Context) {
             refreshMutex.withLock {
                 val capturedGeneration = WeatherRefreshController.currentGeneration(context)
                 activeGeneration = capturedGeneration
-                val showWeather = Preferences.showWeather
+                val weatherActive = WeatherWidgetConsumerRegistry.isWeatherActive(context)
                 val rawLat = Preferences.customLocationLat
                 val rawLon = Preferences.customLocationLon
 
-                if (!showWeather || rawLat == "" || rawLon == "") {
+                if (!weatherActive || rawLat == "" || rawLon == "") {
                     DebugLogger.w(
                         "WeatherRepository",
-                        "weather update skipped reason=${if (!showWeather) "weather_disabled" else "missing_coordinates"} flow=$flowId"
+                        "weather update skipped reason=${if (!weatherActive) "weather_disabled" else "missing_coordinates"} flow=$flowId"
                     )
                     Preferences.weatherProviderError = "-"
                     Preferences.weatherProviderLocationError = ""
@@ -73,12 +78,11 @@ class WeatherNetworkApi(val context: Context) {
                     return
                 }
 
-                val latitude = rawLat.toDoubleOrNull()
-                val longitude = rawLon.toDoubleOrNull()
-                if (latitude == null || longitude == null) {
+                val queryLocation = LocationHelper.resolveStoredQueryLocation(context)
+                if (queryLocation == null) {
                     DebugLogger.w(
                         "WeatherRepository",
-                        "weather update skipped reason=bad_coordinates lat=$rawLat lon=$rawLon flow=$flowId"
+                        "weather update skipped reason=bad_coordinates flow=$flowId"
                     )
                     Preferences.weatherProviderError = context.getString(R.string.weather_provider_error_missing_location)
                     return
@@ -100,13 +104,13 @@ class WeatherNetworkApi(val context: Context) {
                 val effectiveReason = LocationChangePolicy.effectiveReason(reason, forecast == null)
                 DebugLogger.d(
                     "WeatherRepository",
-                    "weather update reason=$effectiveReason lat=$latitude lon=$longitude ${describeCache(forecast)} flow=$flowId"
+                    "weather update reason=$effectiveReason ${queryLocation.safeLogSummary()} ${describeCache(forecast)} flow=$flowId"
                 )
 
                 val refreshedOverNetwork: Boolean
                 var networkErrorMessage: String? = null
-                if (needsRefresh(forecast, latitude, longitude, flowId, isManualRefresh)) {
-                    val fetchResult = requestForecast(latitude, longitude, flowId, effectiveReason)
+                if (needsRefresh(forecast, queryLocation, flowId, isManualRefresh)) {
+                    val fetchResult = requestForecast(queryLocation, flowId, effectiveReason)
 
                     if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
                         DebugLogger.d(
@@ -133,6 +137,35 @@ class WeatherNetworkApi(val context: Context) {
                     refreshedOverNetwork = false
                 }
 
+                // Independent Daily Forecast fetch (6h TTL + local-date rollover), requested ONLY
+                // when an active widget consumes daily H/L data and sharing the exact same
+                // privacy-processed WeatherQueryLocation.
+                var dailyUpdated = false
+                if (WeatherWidgetConsumerRegistry.needsDailyForecast(context)) {
+                    val existingDaily = DailyWeatherCache.load(context)
+                    val shouldFetchDaily = isManualRefresh ||
+                        !DailyWeatherCache.isFresh(existingDaily, queryLocation.cacheKey)
+                    if (shouldFetchDaily) {
+                        val dailyResult = requestDailyForecast(queryLocation, flowId, effectiveReason)
+                        if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                            DebugLogger.d(
+                                "WeatherRepository",
+                                "daily response discarded reason=stale_generation flow=$flowId"
+                            )
+                            return
+                        }
+                        if (dailyResult != null) {
+                            DailyWeatherCache.save(context, dailyResult)
+                            dailyUpdated = true
+                        } else {
+                            DebugLogger.w(
+                                "DailyWeatherCache",
+                                "daily refresh failed; retaining valid same-day cache if present flow=$flowId"
+                            )
+                        }
+                    }
+                }
+
                 if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
                     DebugLogger.d(
                         "WeatherRepository",
@@ -142,7 +175,10 @@ class WeatherNetworkApi(val context: Context) {
                 }
 
                 val usableForecast = forecast?.takeIf { cached ->
-                    WeatherCache.isSamePlace(cached, latitude, longitude) &&
+                    val regionMatches = cached.regionCacheKey.isBlank() ||
+                        cached.regionCacheKey == queryLocation.cacheKey
+                    regionMatches &&
+                        WeatherCache.isSamePlace(cached, queryLocation.latitude, queryLocation.longitude) &&
                         (refreshedOverNetwork || WeatherCache.isFresh(cached))
                 }
                 val hour = usableForecast?.let { WeatherCache.selectHour(it) }
@@ -151,7 +187,8 @@ class WeatherNetworkApi(val context: Context) {
                     DebugLogger.d(
                         "WeatherRepository",
                         "hour selected index=${usableForecast.hours.indexOf(hour)} forecastTime=${DebugLog.timestamp(hour.forecastTime)} " +
-                            "code=${hour.code} temperature=${hour.temperatureC} cacheAgeMs=${WeatherCache.ageOf(usableForecast)} flow=$flowId"
+                            "code=${hour.code} temperature=${hour.temperatureC} cacheAgeMs=${WeatherCache.ageOf(usableForecast)} " +
+                            "dailyUpdated=$dailyUpdated flow=$flowId"
                     )
                     display(hour, flowId, preserveError = networkErrorMessage)
                 } else {
@@ -201,16 +238,16 @@ class WeatherNetworkApi(val context: Context) {
         }
 
         // Falls back to a reference position so the credentials can be validated before location
-        // access is granted; the request only has to prove that the account works.
-        val latitude = Preferences.customLocationLat.toDoubleOrNull() ?: REFERENCE_LATITUDE
-        val longitude = Preferences.customLocationLon.toDoubleOrNull() ?: REFERENCE_LONGITUDE
+        // access is granted; always routes through LocationPrivacyEngine.
+        val queryLocation = LocationHelper.resolveStoredQueryLocation(context)
+            ?: LocationPrivacyEngine.quantize(REFERENCE_LATITUDE, REFERENCE_LONGITUDE)
         val flowId = DebugLog.newFlowId()
 
         return try {
-            DebugLogger.d("QWeatherApi", "credential check request host=${QWeatherAuth.baseUrl(host)} lat=$latitude lon=$longitude flow=$flowId")
+            DebugLogger.d("QWeatherApi", "credential check request host=${QWeatherAuth.baseUrl(host)} ${queryLocation.safeLogSummary()} flow=$flowId")
             val repository = QWeatherRepository(context, QWeatherAuth.baseUrl(host), key, androidRestriction)
 
-            when (val response = repository.getWeather(latitude, longitude)) {
+            when (val response = repository.getWeather(queryLocation)) {
                 is NetworkResponse.Success -> {
                     val hours = parseHours(response.body)
 
@@ -266,29 +303,30 @@ class WeatherNetworkApi(val context: Context) {
 
     private fun needsRefresh(
         forecast: CachedWeatherForecast?,
-        latitude: Double,
-        longitude: Double,
+        location: WeatherQueryLocation,
         flowId: String,
         isManualRefresh: Boolean = false
     ): Boolean {
         if (isManualRefresh) {
-            DebugLogger.d("WeatherCache", "bypass reason=manual_refresh currentLat=$latitude currentLon=$longitude flow=$flowId")
+            DebugLogger.d("WeatherCache", "bypass reason=manual_refresh ${location.safeLogSummary()} flow=$flowId")
             return true
         }
         val shouldFetch = WeatherRefreshController.shouldFetchFromNetwork(
             forecast = forecast,
-            latitude = latitude,
-            longitude = longitude,
+            latitude = location.latitude,
+            longitude = location.longitude,
             nowMs = System.currentTimeMillis(),
-            isManualRefresh = false
+            isManualRefresh = false,
+            expectedRegionCacheKey = location.cacheKey
         )
         if (!shouldFetch) {
-            DebugLogger.d("WeatherCache",
+            DebugLogger.d(
+                "WeatherCache",
                 "hit ageMs=${forecast?.let { WeatherCache.ageOf(it) } ?: 0L} ttlMs=${Constants.WEATHER_CACHE_TTL} " +
-                    "cachedLat=${forecast?.latitude} cachedLon=${forecast?.longitude} " +
-                    "currentLat=$latitude currentLon=$longitude entries=${forecast?.hours?.size ?: 0} flow=$flowId")
+                    "${location.safeLogSummary()} entries=${forecast?.hours?.size ?: 0} flow=$flowId"
+            )
         } else {
-            DebugLogger.d("WeatherCache", "miss_or_expired currentLat=$latitude currentLon=$longitude flow=$flowId")
+            DebugLogger.d("WeatherCache", "miss_or_expired ${location.safeLogSummary()} flow=$flowId")
         }
         return shouldFetch
     }
@@ -298,14 +336,20 @@ class WeatherNetworkApi(val context: Context) {
         val errorMessage: String? = null
     )
 
-    private suspend fun requestForecast(latitude: Double, longitude: Double, flowId: String, reason: String): ForecastFetchResult {
+    private suspend fun requestForecast(
+        location: WeatherQueryLocation,
+        flowId: String,
+        reason: String
+    ): ForecastFetchResult {
         val startedAt = System.currentTimeMillis()
 
-        DebugLogger.d("QWeatherApi",
-            "request endpoint=hourly host=${QWeatherAuth.baseUrl()} lat=$latitude lon=$longitude hours=24 localTime=true reason=$reason flow=$flowId")
+        DebugLogger.d(
+            "QWeatherApi",
+            "request endpoint=hourly host=${QWeatherAuth.baseUrl()} ${location.safeLogSummary()} hours=24 localTime=true reason=$reason flow=$flowId"
+        )
 
         return try {
-            when (val response = QWeatherRepository(context).getWeather(latitude, longitude)) {
+            when (val response = QWeatherRepository(context).getWeather(location)) {
                 is NetworkResponse.Success -> {
                     DebugLogger.d("QWeatherApi",
                         "response status=${response.code} durationMs=${System.currentTimeMillis() - startedAt} flow=$flowId")
@@ -319,7 +363,15 @@ class WeatherNetworkApi(val context: Context) {
                         DebugLogger.d("QWeatherApi",
                             "parse success entries=${hours.size} firstForecastTime=${DebugLog.timestamp(hours.first().forecastTime)} " +
                                 "lastForecastTime=${DebugLog.timestamp(hours.last().forecastTime)} flow=$flowId")
-                        ForecastFetchResult(CachedWeatherForecast(System.currentTimeMillis(), latitude, longitude, hours))
+                        ForecastFetchResult(
+                            CachedWeatherForecast(
+                                fetchedAt = System.currentTimeMillis(),
+                                latitude = location.latitude,
+                                longitude = location.longitude,
+                                hours = hours,
+                                regionCacheKey = location.cacheKey
+                            )
+                        )
                     }
                 }
                 is NetworkResponse.ServerError -> {
@@ -352,11 +404,58 @@ class WeatherNetworkApi(val context: Context) {
         }
     }
 
+    private suspend fun requestDailyForecast(
+        location: WeatherQueryLocation,
+        flowId: String,
+        reason: String
+    ) = try {
+        val startedAt = System.currentTimeMillis()
+        DebugLogger.d(
+            "QWeatherApi",
+            "request endpoint=daily host=${QWeatherAuth.baseUrl()} ${location.safeLogSummary()} days=3 localTime=true reason=$reason flow=$flowId"
+        )
+        when (val response = QWeatherRepository(context).getDailyWeather(location, days = 3)) {
+            is NetworkResponse.Success -> {
+                val parsed = DailyWeatherCache.parseResponse(
+                    body = response.body,
+                    regionCacheKey = location.cacheKey,
+                    fetchedAt = System.currentTimeMillis()
+                )
+                DebugLogger.d(
+                    "QWeatherApi",
+                    "daily response status=${response.code} entries=${parsed?.days?.size ?: 0} " +
+                        "durationMs=${System.currentTimeMillis() - startedAt} flow=$flowId"
+                )
+                parsed
+            }
+            is NetworkResponse.ServerError -> {
+                DebugLogger.w("QWeatherApi", "daily request rejected status=${response.code} flow=$flowId")
+                null
+            }
+            is NetworkResponse.NetworkError -> {
+                DebugLogger.w("QWeatherApi", "daily request failed type=${response.error.javaClass.simpleName} flow=$flowId")
+                null
+            }
+            else -> {
+                DebugLogger.w("QWeatherApi", "daily request failed type=unknown flow=$flowId")
+                null
+            }
+        }
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (ex: Exception) {
+        DebugLogger.e("QWeatherApi", "daily request failed reason=exception flow=$flowId", ex)
+        null
+    }
+
     /**
      * Reads the hourly payload, shaped like
      * {"hours":[{"forecastTime":"2026-10-04T12:00+08:00",
      *            "condition":{"code":"101","text":"Cloudy"},
-     *            "temperature":{"value":29.7,"unit":"°C"}}]}.
+     *            "temperature":{"value":29.7,"unit":"°C"},
+     *            "feelsLike":{"value":31.0,"unit":"°C"},
+     *            "humidity":0.65,
+     *            "precipitation":{"probability":0.2}}]}.
      */
     private fun parseHours(body: HashMap<String, Any>): List<CachedWeatherHour> {
         val rawHours = body["hours"] as? List<*> ?: return emptyList()
@@ -365,11 +464,25 @@ class WeatherNetworkApi(val context: Context) {
             val hour = entry as? LinkedTreeMap<*, *> ?: return@mapNotNull null
             val forecastTime = WeatherCache.parseForecastTime(hour["forecastTime"] as? String) ?: return@mapNotNull null
             val temperature = qWeatherCelsius(hour["temperature"] as? LinkedTreeMap<*, *>) ?: return@mapNotNull null
-            val code = ((hour["condition"] as? LinkedTreeMap<*, *>)?.get("code") as? String).orEmpty()
+            val condition = hour["condition"] as? LinkedTreeMap<*, *>
+            val code = (condition?.get("code") as? String).orEmpty()
+            val conditionText = (condition?.get("text") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+            val feelsLike = qWeatherCelsius(hour["feelsLike"] as? LinkedTreeMap<*, *>)?.toDouble()
+            val humidity = qWeatherTemperature(hour["humidity"])?.toDouble()
+            val precipProb = ((hour["precipitation"] as? LinkedTreeMap<*, *>)?.get("probability"))
+                ?.let { qWeatherTemperature(it)?.toDouble() }
 
             if (code.isBlank()) return@mapNotNull null
 
-            CachedWeatherHour(forecastTime, code, temperature.toDouble())
+            CachedWeatherHour(
+                forecastTime = forecastTime,
+                code = code,
+                temperatureC = temperature.toDouble(),
+                conditionText = conditionText,
+                feelsLikeC = feelsLike,
+                humidity = humidity,
+                precipitationProbability = precipProb
+            )
         }.sortedBy { it.forecastTime }
     }
 

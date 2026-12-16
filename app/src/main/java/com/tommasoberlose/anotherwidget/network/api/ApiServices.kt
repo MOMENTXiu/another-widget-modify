@@ -18,6 +18,18 @@ object ApiServices {
             @Query("localTime") localTime: Boolean = true,
         ): NetworkResponse<HashMap<String, Any>, HashMap<String, Any>>
 
+        // Daily forecast, QWeather Weather v1 (3-day local-time daily forecast for authoritative
+        // calendar-day high/low temperatures). Receives ONLY quantized WeatherQueryLocation coords.
+        @GET("weather/v1/daily/{latitude}/{longitude}")
+        suspend fun getDailyForecast(
+            @Path("latitude") latitude: String,
+            @Path("longitude") longitude: String,
+            @Header("X-QW-Api-Key") apiKey: String,
+            @HeaderMap headers: Map<String, String>,
+            @Query("days") days: Int = 3,
+            @Query("localTime") localTime: Boolean = true,
+        ): NetworkResponse<HashMap<String, Any>, HashMap<String, Any>>
+
         // GeoAPI v2 city lookup: resolves coordinates to the stable location id that identifies the
         // weather region, so region changes never rely on display strings.
         @GET("geo/v2/city/lookup")

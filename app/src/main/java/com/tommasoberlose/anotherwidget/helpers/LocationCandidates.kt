@@ -24,22 +24,50 @@ data class CandidateVerdict(val candidate: LocationCandidate?, val accepted: Boo
  */
 object LocationCandidates {
 
-    fun usable(candidate: LocationCandidate): Boolean = when {
-        candidate.ageMs > Constants.LOCATION_LAST_KNOWN_MAX_AGE_MS -> false
-        candidate.accuracy > Constants.LOCATION_LAST_KNOWN_MAX_ACCURACY_M -> false
-        else -> true
+    // Android Approximate Location (ACCESS_COARSE_LOCATION only) commonly reports 1.5–3.5 km accuracy.
+    const val APPROXIMATE_PERMISSION_MAX_ACCURACY_M = 5_000f
+
+    fun usable(candidate: LocationCandidate): Boolean = usable(candidate, approximatePermissionOnly = false)
+
+    fun usable(candidate: LocationCandidate, approximatePermissionOnly: Boolean): Boolean {
+        val maxAccuracy = if (approximatePermissionOnly) {
+            APPROXIMATE_PERMISSION_MAX_ACCURACY_M
+        } else {
+            Constants.LOCATION_LAST_KNOWN_MAX_ACCURACY_M
+        }
+        return when {
+            candidate.ageMs > Constants.LOCATION_LAST_KNOWN_MAX_AGE_MS -> false
+            candidate.accuracy > maxAccuracy -> false
+            else -> true
+        }
     }
 
-    fun rejectionReason(candidate: LocationCandidate): String = when {
-        candidate.ageMs > Constants.LOCATION_LAST_KNOWN_MAX_AGE_MS -> "too_old"
-        candidate.accuracy > Constants.LOCATION_LAST_KNOWN_MAX_ACCURACY_M -> "inaccurate"
-        else -> "accepted"
+    fun rejectionReason(candidate: LocationCandidate): String =
+        rejectionReason(candidate, approximatePermissionOnly = false)
+
+    fun rejectionReason(candidate: LocationCandidate, approximatePermissionOnly: Boolean): String {
+        val maxAccuracy = if (approximatePermissionOnly) {
+            APPROXIMATE_PERMISSION_MAX_ACCURACY_M
+        } else {
+            Constants.LOCATION_LAST_KNOWN_MAX_ACCURACY_M
+        }
+        return when {
+            candidate.ageMs > Constants.LOCATION_LAST_KNOWN_MAX_AGE_MS -> "too_old"
+            candidate.accuracy > maxAccuracy -> "inaccurate"
+            else -> "accepted"
+        }
     }
 
     /** Freshest usable candidate; ties go to the more accurate one. */
     fun bestUsable(candidates: List<LocationCandidate>): LocationCandidate? =
+        bestUsable(candidates, approximatePermissionOnly = false)
+
+    fun bestUsable(
+        candidates: List<LocationCandidate>,
+        approximatePermissionOnly: Boolean
+    ): LocationCandidate? =
         candidates.asSequence()
-            .filter { usable(it) }
+            .filter { usable(it, approximatePermissionOnly) }
             .minWithOrNull(compareBy({ it.ageMs }, { it.accuracy }))
 
     /** Judges every candidate so the debug log can show accept/reject per provider. */
@@ -55,5 +83,14 @@ object LocationCandidates {
     }
 
     /** A fresh fix only has an accuracy ceiling; freshness is implied by being fresh. */
-    fun freshFixUsable(accuracy: Float): Boolean = accuracy <= Constants.LOCATION_FRESH_MAX_ACCURACY_M
+    fun freshFixUsable(accuracy: Float): Boolean = freshFixUsable(accuracy, approximatePermissionOnly = false)
+
+    fun freshFixUsable(accuracy: Float, approximatePermissionOnly: Boolean): Boolean {
+        val ceiling = if (approximatePermissionOnly) {
+            APPROXIMATE_PERMISSION_MAX_ACCURACY_M
+        } else {
+            Constants.LOCATION_FRESH_MAX_ACCURACY_M
+        }
+        return accuracy <= ceiling
+    }
 }

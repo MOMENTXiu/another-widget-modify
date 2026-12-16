@@ -2,8 +2,12 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="Preferences.xml" />
+        <exclude domain="sharedpref" path="location_privacy_prefs.xml" />
+        <exclude domain="sharedpref" path="m3_weather_daily_cache.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="Preferences.xml" />
+        <exclude domain="sharedpref" path="location_privacy_prefs.xml" />
+        <exclude domain="sharedpref" path="m3_weather_daily_cache.xml" />
     </device-transfer>
 </data-extraction-rules>

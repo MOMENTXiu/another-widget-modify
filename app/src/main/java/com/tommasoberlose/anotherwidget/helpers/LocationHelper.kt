@@ -2,7 +2,11 @@ package com.tommasoberlose.anotherwidget.helpers
 
 import android.content.Context
 import com.tommasoberlose.anotherwidget.AWApplication
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyEngine
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyLevel
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore
 import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
+import com.tommasoberlose.anotherwidget.core.location.WeatherQueryLocation
 import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -43,14 +47,17 @@ object LocationHelper {
             Preferences.lastLocationTimestamp = if (fixTime > 0) fixTime else System.currentTimeMillis()
         }
 
-        DebugLogger.d("LocationCache",
-            "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
-                if (flowId.isEmpty()) "" else " flow=$flowId")
+        DebugLogger.d(
+            "LocationCache",
+            "write source=$source locationTime=$fixTime" +
+                if (flowId.isEmpty()) "" else " flow=$flowId"
+        )
     }
 
     /**
      * Atomically verifies manual mode is still off and `weatherConfigGeneration` is unchanged
-     * before writing an automatic location fix so a late auto fix never clobbers a manual city (B02).
+     * before writing a quantized automatic location fix so a late auto fix never clobbers a
+     * manual city (B02). Callers must pass only quantized coordinates from [LocationPrivacyEngine].
      */
     fun saveAutoLocationIfUnchanged(
         context: Context,
@@ -81,11 +88,45 @@ object LocationHelper {
             synchronized(writeLock) { writeAction() }
         }
         if (saved) {
-            DebugLogger.d("LocationCache",
-                "write lat=$latitude lon=$longitude source=$source locationTime=$fixTime" +
-                    if (flowId.isEmpty()) "" else " flow=$flowId")
+            DebugLogger.d(
+                "LocationCache",
+                "write source=$source locationTime=$fixTime" +
+                    if (flowId.isEmpty()) "" else " flow=$flowId"
+            )
         }
         return saved
+    }
+
+    /**
+     * Resolves the currently stored coordinates through [LocationPrivacyEngine] into a
+     * network-safe [WeatherQueryLocation]. Even if legacy persisted raw coordinates exist from an
+     * earlier app version, they are quantized locally before any network call.
+     */
+    fun resolveStoredQueryLocation(context: Context): WeatherQueryLocation? {
+        val lat = Preferences.customLocationLat.toDoubleOrNull() ?: return null
+        val lon = Preferences.customLocationLon.toDoubleOrNull() ?: return null
+        val manualAdd = Preferences.customLocationAdd
+        if (LocationWorkPolicy.shouldBypassLocationService(manualAdd)) {
+            return LocationPrivacyEngine.manualLocation(lat, lon, manualAdd)
+        }
+        val level = LocationPrivacyStore.getPrivacyLevel(context)
+        val locked = LocationPrivacyStore.getLockedCell(context)
+        if (level == LocationPrivacyLevel.CITY_ONLY) {
+            val storedRegion = WeatherRegionStore.load()
+            if (storedRegion != null && storedRegion.id.isNotBlank()) {
+                return LocationPrivacyEngine.cityCenterLocation(
+                    cityId = storedRegion.id,
+                    cityLatitude = storedRegion.anchorLat,
+                    cityLongitude = storedRegion.anchorLon
+                )
+            }
+        }
+        return LocationPrivacyEngine.quantize(
+            rawLatitude = lat,
+            rawLongitude = lon,
+            level = level,
+            previousCell = locked
+        )
     }
 
     /** Invalidates any in-flight weather refresh when location configuration changes. */

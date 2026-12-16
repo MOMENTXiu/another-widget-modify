@@ -37,10 +37,17 @@ object WeatherRefreshController {
         longitude: Double,
         nowMs: Long,
         isManualRefresh: Boolean,
-        distanceMeters: (CachedWeatherForecast, Double, Double) -> Float = WeatherCache::distanceTo
+        distanceMeters: (CachedWeatherForecast, Double, Double) -> Float = WeatherCache::distanceTo,
+        expectedRegionCacheKey: String = ""
     ): Boolean {
         if (isManualRefresh) return true
         if (forecast == null) return true
+        if (expectedRegionCacheKey.isNotBlank() &&
+            forecast.regionCacheKey.isNotBlank() &&
+            forecast.regionCacheKey != expectedRegionCacheKey
+        ) {
+            return true
+        }
         if (distanceMeters(forecast, latitude, longitude) > Constants.WEATHER_LOCATION_CHANGE_THRESHOLD) return true
         if (!WeatherCache.isFresh(forecast, nowMs)) return true
         if (WeatherCache.selectHour(forecast, nowMs) == null) return true

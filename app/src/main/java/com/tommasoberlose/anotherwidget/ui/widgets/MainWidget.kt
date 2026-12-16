@@ -17,6 +17,7 @@ import androidx.viewbinding.ViewBinding
 import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.scheduling.LocationCheckWorker
 import com.tommasoberlose.anotherwidget.core.scheduling.SchedulingPolicy
+import com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -78,11 +79,13 @@ open class MainWidget : AppWidgetProvider() {
     override fun onDisabled(context: Context) {
         if (getWidgetIds(context).isEmpty()) {
             UpdatesReceiver.removeUpdates(context)
-            WeatherReceiver.removeUpdates(context)
-            LocationChangeReceiver.removeUpdates(context)
             CalendarHelper.removeEventUpdatesAndroidN(context)
-            LocationCheckWorker.cancel(context)
             cancelAuxiliaryAlarms(context)
+            if (!WeatherWidgetConsumerRegistry.hasActiveM3WeatherWidgets(context)) {
+                WeatherReceiver.removeUpdates(context)
+                LocationChangeReceiver.removeUpdates(context)
+                LocationCheckWorker.cancel(context)
+            }
         }
     }
 
@@ -125,6 +128,9 @@ open class MainWidget : AppWidgetProvider() {
         }
 
         fun updateWidget(context: Context, reason: String = "unspecified", flowId: String = DebugLog.newFlowId()) {
+            // Always fan out to any standalone Material 3 weather widgets as well.
+            WeatherWidgetConsumerRegistry.updateAllM3WeatherWidgets(context, reason, flowId)
+
             val ids = getWidgetIds(context)
             DebugLogger.d("WidgetProvider", "update requested reason=$reason widgets=${ids.size} flow=$flowId")
             if (ids.isEmpty()) {

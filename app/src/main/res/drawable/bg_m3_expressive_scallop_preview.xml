@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Soft 12-lobe Material 3 Expressive Scallop silhouette for Widget Picker preview -->
+    <path
+        android:fillColor="@color/m3_weather_primary_container"
+        android:pathData="M100,8 C111,8 117,18 127,21 C137,24 148,18 156,26 C164,34 158,45 161,55 C164,65 174,71 174,82 C174,93 166,100 166,100 C166,100 174,107 174,118 C174,129 164,135 161,145 C158,155 164,166 156,174 C148,182 137,176 127,179 C117,182 111,192 100,192 C89,192 83,182 73,179 C63,176 52,182 44,174 C36,166 42,155 39,145 C36,135 26,129 26,118 C26,107 34,100 34,100 C34,100 26,93 26,82 C26,71 36,65 39,55 C42,45 36,34 44,26 C52,18 63,24 73,21 C83,18 89,8 100,8 Z" />
+</vector>

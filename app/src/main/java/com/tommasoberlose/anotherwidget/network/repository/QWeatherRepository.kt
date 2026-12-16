@@ -3,6 +3,7 @@ package com.tommasoberlose.anotherwidget.network.repository
 import android.content.Context
 import android.content.pm.PackageManager
 import com.haroldadmin.cnradapter.NetworkResponseAdapterFactory
+import com.tommasoberlose.anotherwidget.core.location.WeatherQueryLocation
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 import com.tommasoberlose.anotherwidget.network.api.ApiServices
@@ -87,16 +88,35 @@ class QWeatherRepository(
 
     private val apiServiceQWeather: ApiServices.QWeatherService = getRetrofit(baseUrl).create(ApiServices.QWeatherService::class.java)
 
-    suspend fun getWeather(latitude: Double, longitude: Double) = apiServiceQWeather.getHourlyForecast(
-        coordinate(latitude),
-        coordinate(longitude),
+    /**
+     * Network Trust Boundary: hourly forecast requests accept ONLY a privacy-processed
+     * [WeatherQueryLocation] produced by [LocationPrivacyEngine].
+     */
+    suspend fun getWeather(location: WeatherQueryLocation) = apiServiceQWeather.getHourlyForecast(
+        coordinate(location.latitude),
+        coordinate(location.longitude),
         apiKey,
         QWeatherAndroidRestriction.headers(context, androidRestriction)
     )
 
-    /** Resolves coordinates to the nearest QWeather location: a stable region id plus its name. */
-    suspend fun geoLookup(latitude: Double, longitude: Double) = apiServiceQWeather.geoLookup(
-        coordinate(latitude) + "," + coordinate(longitude),
+    /**
+     * Network Trust Boundary: daily forecast requests use the exact same [WeatherQueryLocation]
+     * representative coordinate as hourly requests.
+     */
+    suspend fun getDailyWeather(location: WeatherQueryLocation, days: Int = 3) = apiServiceQWeather.getDailyForecast(
+        coordinate(location.latitude),
+        coordinate(location.longitude),
+        apiKey,
+        QWeatherAndroidRestriction.headers(context, androidRestriction),
+        days = days
+    )
+
+    /**
+     * Network Trust Boundary: GeoAPI city lookup accepts ONLY a privacy-processed
+     * [WeatherQueryLocation] — never raw device GPS coordinates.
+     */
+    suspend fun geoLookup(location: WeatherQueryLocation) = apiServiceQWeather.geoLookup(
+        coordinate(location.latitude) + "," + coordinate(location.longitude),
         apiKey,
         QWeatherAndroidRestriction.headers(context, androidRestriction)
     )

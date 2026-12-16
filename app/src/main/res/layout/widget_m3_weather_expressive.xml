@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/m3_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="2dp">
+
+    <ImageView
+        android:id="@+id/m3_expressive_shape_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/bg_m3_expressive_scallop_preview"
+        android:tint="@color/m3_weather_primary_container" />
+
+    <!-- Centered inside the inscribed safe zone of the organic contour so content never clips
+         or spills outside the silhouette regardless of launcher cell aspect ratio. -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <ImageView
+            android:id="@+id/m3_weather_icon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/settings_weather_title"
+            android:scaleType="fitCenter"
+            android:src="@drawable/clear_day_4" />
+
+        <TextView
+            android:id="@+id/m3_weather_temp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="@font/google_sans_bold"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="--°"
+            android:textColor="@color/m3_weather_on_primary_container"
+            android:textSize="40sp" />
+
+        <TextView
+            android:id="@+id/m3_weather_status_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/google_sans_medium"
+            android:gravity="center"
+            android:maxLines="2"
+            android:maxWidth="108dp"
+            android:textColor="@color/m3_weather_on_primary_container"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

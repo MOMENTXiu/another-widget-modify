@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.tommasoberlose.anotherwidget.core.scheduling.WeatherRefreshWorker
+import com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
@@ -40,7 +41,12 @@ class WeatherReceiver : BroadcastReceiver() {
         private const val MINUTE = 60 * 1000L
 
         fun setUpdates(context: Context) {
-            if (Preferences.showWeather) {
+            val active = if (Preferences.showWeather) {
+                true
+            } else {
+                WeatherWidgetConsumerRegistry.hasActiveM3WeatherWidgets(context)
+            }
+            if (active) {
                 val intervalMinutes = when (Preferences.weatherRefreshPeriod) {
                     0 -> 30
                     1 -> 60
@@ -75,7 +81,7 @@ class WeatherReceiver : BroadcastReceiver() {
         }
 
         fun setOneTimeUpdate(context: Context) {
-            if (Preferences.showWeather) {
+            if (WeatherWidgetConsumerRegistry.isWeatherActive(context)) {
                 DebugLogger.d("WeatherReceiver", "schedule delayed WorkManager weather updates in 10/20/30 minutes")
                 listOf(10L, 20L, 30L).forEach { delayMinutes ->
                     WeatherRefreshWorker.enqueueDelayed(context, delayMinutes)

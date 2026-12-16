@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.StateFlow
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.tommasoberlose.anotherwidget.core.location.LocationDisplayPrecision
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyLevel
+import com.tommasoberlose.anotherwidget.core.location.PrivacySettingsSnapshot
 import com.tommasoberlose.anotherwidget.ui.compose.screens.AppSettingsScreen
 import com.tommasoberlose.anotherwidget.ui.compose.screens.AppearanceScreen
 import com.tommasoberlose.anotherwidget.ui.compose.screens.CalendarScreen
@@ -56,7 +59,10 @@ data class PermissionStatus(
  */
 interface MainHostCallbacks {
     val permissionStatus: StateFlow<PermissionStatus>
+    val privacySettings: StateFlow<PrivacySettingsSnapshot>
     fun refreshPermissions()
+    fun onSelectLocationPrivacyLevel(level: LocationPrivacyLevel)
+    fun onSelectLocationDisplayPrecision(precision: LocationDisplayPrecision)
     fun requestCalendarPermission()
     fun requestLocationPermission()
     fun requestActivityRecognitionPermission()
@@ -101,6 +107,7 @@ fun AnotherWidgetNavHost(
     val orderedProviders by glanceViewModel.providers.collectAsStateWithLifecycle()
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
     val permissionStatus by callbacks.permissionStatus.collectAsStateWithLifecycle()
+    val privacySettings by callbacks.privacySettings.collectAsStateWithLifecycle()
     val credentialsSavedEvent by weatherViewModel.credentialsSavedEvent.collectAsStateWithLifecycle()
     val manualLocationClearedEvent by weatherViewModel.manualLocationClearedEvent.collectAsStateWithLifecycle()
 
@@ -260,7 +267,10 @@ fun AnotherWidgetNavHost(
                             callbacks.onWeatherScheduleChanged()
                         }
                     },
-                    onSelectIconPack = editorViewModel::setWeatherIconPack
+                    onSelectIconPack = editorViewModel::setWeatherIconPack,
+                    privacySettings = privacySettings,
+                    onSelectPrivacyLevel = callbacks::onSelectLocationPrivacyLevel,
+                    onSelectDisplayPrecision = callbacks::onSelectLocationDisplayPrecision
                 )
             }
 

@@ -22,6 +22,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.tommasoberlose.anotherwidget.AWApplication
+import com.tommasoberlose.anotherwidget.core.location.LocationDisplayPrecision
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyLevel
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore
+import com.tommasoberlose.anotherwidget.core.location.PrivacySettingsSnapshot
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
+import com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache
+import com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.ActiveNotificationsHelper
@@ -204,11 +211,27 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         refreshPermissionStatus()
 
         val appCtx = applicationContext
+        LocationPrivacyStore.refresh(appCtx)
         val callbacks = object : MainHostCallbacks {
             override val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus.asStateFlow()
+            override val privacySettings: StateFlow<PrivacySettingsSnapshot> = LocationPrivacyStore.state
 
             override fun refreshPermissions() {
                 refreshPermissionStatus()
+            }
+
+            override fun onSelectLocationPrivacyLevel(level: LocationPrivacyLevel) {
+                LocationPrivacyStore.setPrivacyLevel(this@MainActivity, level)
+                SettingsRepository.bumpGeneration()
+                DailyWeatherCache.clear(this@MainActivity)
+                if (WeatherWidgetConsumerRegistry.isWeatherActive(this@MainActivity)) {
+                    triggerImmediateWeatherRefresh("privacy_level_changed")
+                }
+            }
+
+            override fun onSelectLocationDisplayPrecision(precision: LocationDisplayPrecision) {
+                LocationPrivacyStore.setDisplayPrecision(this@MainActivity, precision)
+                WeatherWidgetConsumerRegistry.updateAllM3WeatherWidgets(this@MainActivity, "display_precision_changed")
             }
 
             override fun requestCalendarPermission() {

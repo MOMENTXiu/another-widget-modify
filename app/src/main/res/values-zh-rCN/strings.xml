@@ -602,4 +602,67 @@
     <string name="compose_glance_activity_perm_message">允许访问健身运动数据，以便在微件上显示每日步数。</string>
     <string name="compose_date_format_invalid">日期格式无效。请使用标准 SimpleDateFormat 语法（例如：M月d日 EEEE）。</string>
     <string name="compose_action_open_settings">前往设置</string>
+
+    <!-- Material 3 Expressive 天气组件 -->
+    <string name="m3_widget_expressive_label">天气 · 异形</string>
+    <string name="m3_widget_expressive_description">Material 3 Expressive 异形轮廓，大字号当前温度与壁纸动态配色。</string>
+    <string name="m3_widget_compact_label">天气 · 紧凑</string>
+    <string name="m3_widget_compact_description">圆角卡片展示当前温度、天气状态及当日最高/最低温。</string>
+    <string name="m3_widget_extended_label">天气 · 扩展</string>
+    <string name="m3_widget_extended_description">横向卡片展示当前天气、位置标签与未来逐小时预报。</string>
+    <string name="m3_weather_high_low_format">%1$s/%2$s</string>
+    <string name="m3_weather_preview_city">北京</string>
+    <string name="m3_weather_refresh_desc">刷新天气</string>
+    <string name="m3_weather_setup_required">请配置和风天气</string>
+    <string name="m3_weather_location_needed">需要位置信息</string>
+    <string name="m3_weather_tap_to_refresh">点击加载天气</string>
+
+    <!-- 天气状态文案 -->
+    <string name="m3_weather_cond_clear">晴</string>
+    <string name="m3_weather_cond_clear_night">晴朗</string>
+    <string name="m3_weather_cond_partly_cloudy">晴间多云</string>
+    <string name="m3_weather_cond_cloudy">多云</string>
+    <string name="m3_weather_cond_overcast">阴</string>
+    <string name="m3_weather_cond_showers">阵雨</string>
+    <string name="m3_weather_cond_rain">雨</string>
+    <string name="m3_weather_cond_thunderstorm">雷阵雨</string>
+    <string name="m3_weather_cond_snow">雪</string>
+    <string name="m3_weather_cond_sleet">雨夹雪</string>
+    <string name="m3_weather_cond_haze">霾</string>
+    <string name="m3_weather_cond_fog">雾</string>
+    <string name="m3_weather_cond_windy">大风</string>
+    <string name="m3_weather_cond_unknown">天气</string>
+
+    <!-- 极简组件配置页 -->
+    <string name="m3_widget_config_style_group">组件样式</string>
+    <string name="m3_widget_config_color_role">动态配色角色</string>
+    <string name="m3_widget_color_primary">主色</string>
+    <string name="m3_widget_color_secondary">次色</string>
+    <string name="m3_widget_color_surface">表面</string>
+    <string name="m3_widget_config_shape">Expressive 异形轮廓</string>
+    <string name="m3_widget_shape_scallop">花瓣</string>
+    <string name="m3_widget_shape_cookie">饼干</string>
+    <string name="m3_widget_shape_clover">四叶草</string>
+    <string name="m3_widget_shape_pill">胶囊</string>
+    <string name="m3_widget_config_apply">应用到组件</string>
+    <string name="m3_widget_config_open_weather">天气与位置隐私设置</string>
+    <string name="m3_widget_config_setup_hint">请在天气设置中配置和风天气 API 密钥与位置以获取实时预报。</string>
+
+    <!-- 位置隐私保护 -->
+    <string name="m3_privacy_group_title">位置隐私保护</string>
+    <string name="m3_privacy_query_level_title">天气查询模糊尺度</string>
+    <string name="m3_privacy_level_accurate">1 km</string>
+    <string name="m3_privacy_level_balanced">3 km</string>
+    <string name="m3_privacy_level_private">5 km</string>
+    <string name="m3_privacy_level_strict">10 km</string>
+    <string name="m3_privacy_level_city_only">仅城市</string>
+    <string name="m3_privacy_current_summary_manual">当前模式：手动城市（不使用设备 GPS 定位）。</string>
+    <string name="m3_privacy_current_summary_auto">当前查询精度：%1$s · 原始 GPS 仅在设备本地量化为稳定区域中心点后再发起查询，且不持久化原始坐标。</string>
+    <string name="m3_privacy_impact_title">预报精度与隐私边界说明</string>
+    <string name="m3_privacy_impact_message">更大的模糊尺度可能降低局部降雨、山区小气候及局地极端天气预报的精确度。空间量化用于降低向第三方暴露的位置精度，并不构成绝对匿名保证。</string>
+    <string name="m3_privacy_display_precision_title">组件位置显示精度</string>
+    <string name="m3_privacy_display_city">城市级</string>
+    <string name="m3_privacy_display_approximate">区域级</string>
+    <string name="m3_privacy_display_precise">详细</string>
+    <string name="m3_privacy_display_decoupled_note">仅控制组件上显示的位置标签，与发往天气服务商的查询精度完全独立。</string>
 </resources>

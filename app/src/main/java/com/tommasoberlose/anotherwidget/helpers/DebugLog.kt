@@ -23,6 +23,12 @@ object DebugLog {
         "(?i)((x-qw-api-key|authorization|api[_-]?key|api[_-]?secret|token|cookie|password|jwt)\\s*[:=]\\s*)(bearer\\s+)?[^\\s&]+"
     )
 
+    // Defense-in-depth scrubbing for raw coordinate key/value pairs so diagnostic logs never leak
+    // device GPS coordinates even if a future call site or exception message formats them.
+    private val COORDINATES = Regex(
+        "(?i)\\b((?:cached|current|raw|anchor)?(?:lat|lon|lng|latitude|longitude)\\s*[:=]\\s*)-?\\d+(?:\\.\\d+)?"
+    )
+
     /**
      * Local wall clock as `yyyy-MM-dd HH:mm:ss.SSS±hh:mm`, e.g. `2026-10-05 00:30:39.742+08:00`.
      * Built by hand because `SimpleDateFormat` only understands the `X` offset pattern from API 24
@@ -72,7 +78,8 @@ object DebugLog {
             if (secret.length >= 8) result = result.replace(secret, "***")
         }
 
-        return SENSITIVE.replace(result) { match -> match.groupValues[1] + "***" }
+        val withoutSecrets = SENSITIVE.replace(result) { match -> match.groupValues[1] + "***" }
+        return COORDINATES.replace(withoutSecrets) { match -> match.groupValues[1] + "[redacted]" }
     }
 
     /**

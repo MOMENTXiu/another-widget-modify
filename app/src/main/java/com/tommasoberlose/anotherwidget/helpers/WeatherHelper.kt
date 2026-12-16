@@ -8,6 +8,7 @@ import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
 import com.tommasoberlose.anotherwidget.core.scheduling.LocationCheckWorker
 import com.tommasoberlose.anotherwidget.core.scheduling.WeatherRefreshWorker
+import com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
@@ -64,7 +65,7 @@ object WeatherHelper {
      */
     fun requestLocationChangeCheck(context: Context, trigger: String = "scheduled_location_check", flowId: String = DebugLog.newFlowId()) {
         Kotpref.init(context)
-        if (!Preferences.showWeather) {
+        if (!WeatherWidgetConsumerRegistry.isWeatherActive(context)) {
             DebugLogger.d("LocalLocationChange", "skipped reason=weather_disabled trigger=$trigger flow=$flowId")
             return
         }

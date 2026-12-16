@@ -13,15 +13,20 @@ import kotlin.math.abs
 data class CachedWeatherHour(
     val forecastTime: Long,
     val code: String,
-    val temperatureC: Double
+    val temperatureC: Double,
+    val conditionText: String? = null,
+    val feelsLikeC: Double? = null,
+    val humidity: Double? = null,
+    val precipitationProbability: Double? = null
 )
 
-/** The cached hourly sequence plus the position and time it was fetched for. */
+/** The cached hourly sequence plus the quantized region key/center and time it was fetched for. */
 data class CachedWeatherForecast(
     val fetchedAt: Long,
     val latitude: Double,
     val longitude: Double,
-    val hours: List<CachedWeatherHour>
+    val hours: List<CachedWeatherHour>,
+    val regionCacheKey: String = ""
 )
 
 /**
@@ -50,7 +55,7 @@ object WeatherCache {
                 DebugLogger.w("WeatherCache", "read empty entries")
                 null
             } else {
-                DebugLogger.d("WeatherCache", "read entries=${parsed.hours.size} cachedLat=${parsed.latitude} cachedLon=${parsed.longitude}")
+                DebugLogger.d("WeatherCache", "read entries=${parsed.hours.size} regionKey=${parsed.regionCacheKey}")
                 parsed
             }
         } catch (ex: Exception) {
@@ -61,8 +66,10 @@ object WeatherCache {
 
     /** Only called with a forecast that was validated first, so a working cache is never lost. */
     fun save(forecast: CachedWeatherForecast) {
-        DebugLogger.d("WeatherCache",
-            "write entries=${forecast.hours.size} lat=${forecast.latitude} lon=${forecast.longitude}")
+        DebugLogger.d(
+            "WeatherCache",
+            "write entries=${forecast.hours.size} regionKey=${forecast.regionCacheKey}"
+        )
         Preferences.weatherForecastCache = gson.toJson(forecast)
     }
 
@@ -95,6 +102,26 @@ object WeatherCache {
             ?: forecast.hours.minByOrNull { it.forecastTime }
 
         return candidate?.takeIf { abs(now - it.forecastTime) <= Constants.WEATHER_FORECAST_MAX_DRIFT }
+    }
+
+    /**
+     * Returns up to [count] upcoming hourly entries strictly after the currently active hour
+     * (used by Weather Extended to render the short-term hourly forecast row).
+     */
+    fun selectUpcomingHours(
+        forecast: CachedWeatherForecast,
+        now: Long = System.currentTimeMillis(),
+        count: Int = 5
+    ): List<CachedWeatherHour> {
+        if (count <= 0 || forecast.hours.isEmpty()) return emptyList()
+        val current = selectHour(forecast, now)
+        val afterMillis = current?.forecastTime ?: now
+        return forecast.hours
+            .asSequence()
+            .filter { it.forecastTime > afterMillis }
+            .sortedBy { it.forecastTime }
+            .take(count)
+            .toList()
     }
 
     /**

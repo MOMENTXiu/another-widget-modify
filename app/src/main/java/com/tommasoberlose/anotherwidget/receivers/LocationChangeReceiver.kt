@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry
 import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -42,7 +43,12 @@ class LocationChangeReceiver : BroadcastReceiver() {
         fun setUpdates(context: Context) {
             removeUpdates(context)
 
-            if (Preferences.showWeather) {
+            val active = if (Preferences.showWeather) {
+                true
+            } else {
+                WeatherWidgetConsumerRegistry.hasActiveM3WeatherWidgets(context)
+            }
+            if (active) {
                 val firstRun = System.currentTimeMillis() + Constants.LOCATION_CHECK_INTERVAL_MS
                 with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
                     DebugLogger.d("LocationChangeReceiver",

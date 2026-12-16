@@ -57,11 +57,40 @@ object WeatherRegionStore {
     fun idFromLookupBody(body: HashMap<String, Any>?): String? =
         ((body?.get("location") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("id") as? String
 
-    /** Human readable name of the first lookup result, for the debug log only. */
+    /** Human readable name of the first lookup result (district + city). */
     fun nameFromLookupBody(body: HashMap<String, Any>?): String =
         ((body?.get("location") as? List<*>)?.firstOrNull() as? Map<*, *>)
-            ?.let { entry -> listOfNotNull(entry["adm2"] as? String, entry["name"] as? String).joinToString(" ") }
+            ?.let { entry ->
+                listOfNotNull(entry["adm2"] as? String, entry["name"] as? String)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .joinToString(" ")
+            }
             .orEmpty()
+
+    /** City-level display label (preferring `adm2`, falling back to `name`). */
+    fun cityLabelFromLookupBody(body: HashMap<String, Any>?): String =
+        ((body?.get("location") as? List<*>)?.firstOrNull() as? Map<*, *>)
+            ?.let { entry ->
+                (entry["adm2"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: (entry["name"] as? String)?.trim().orEmpty()
+            }
+            .orEmpty()
+
+    /** Official city/region representative coordinates returned by QWeather GeoAPI. */
+    fun coordinatesFromLookupBody(body: HashMap<String, Any>?): Pair<Double, Double>? {
+        val entry = (body?.get("location") as? List<*>)?.firstOrNull() as? Map<*, *> ?: return null
+        val lat = parseDouble(entry["lat"]) ?: return null
+        val lon = parseDouble(entry["lon"]) ?: return null
+        return if (isPlausible(lat, lon)) lat to lon else null
+    }
+
+    private fun parseDouble(value: Any?): Double? = when (value) {
+        is Number -> value.toDouble()
+        is String -> value.trim().toDoubleOrNull()
+        else -> null
+    }
 
     /** Sanity guard used by tests: the anchor must never drift by a whole world turn. */
     fun isPlausible(latitude: Double, longitude: Double): Boolean =

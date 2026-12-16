@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="Preferences.xml" />
+    <exclude domain="sharedpref" path="location_privacy_prefs.xml" />
+    <exclude domain="sharedpref" path="m3_weather_daily_cache.xml" />
 </full-backup-content>

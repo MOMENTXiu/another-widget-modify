@@ -3,6 +3,7 @@ package com.tommasoberlose.anotherwidget
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
 import com.chibatching.kotpref.Kotpref
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore
 import com.tommasoberlose.anotherwidget.di.AppContainer
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.BackupManager
@@ -20,6 +21,9 @@ class AWApplication : Application() {
 
         // Diagnostic logging (off unless the user enables Debug Mode)
         DebugLogger.init(this)
+
+        // Hydrate Location Privacy settings state
+        LocationPrivacyStore.refresh(this)
 
         // Manual DI composition root
         appContainer = AppContainer(this)

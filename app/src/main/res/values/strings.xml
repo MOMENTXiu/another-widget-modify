@@ -620,4 +620,67 @@
     <string name="compose_glance_activity_perm_message">Allow physical activity access to display daily step count on the widget.</string>
     <string name="compose_date_format_invalid">Invalid date format pattern. Use standard SimpleDateFormat symbols (for example: EEE, MMM d).</string>
     <string name="compose_action_open_settings">Open settings</string>
+
+    <!-- Material 3 Expressive Weather Widgets -->
+    <string name="m3_widget_expressive_label">Weather · Expressive</string>
+    <string name="m3_widget_expressive_description">Expressive organic contour with large current temperature and dynamic wallpaper colors.</string>
+    <string name="m3_widget_compact_label">Weather · Compact</string>
+    <string name="m3_widget_compact_description">Compact rounded card with current temperature, condition, and daily high/low.</string>
+    <string name="m3_widget_extended_label">Weather · Extended</string>
+    <string name="m3_widget_extended_description">Wide weather card with current conditions, location label, and short-term hourly forecast.</string>
+    <string name="m3_weather_high_low_format">%1$s/%2$s</string>
+    <string name="m3_weather_preview_city">San Francisco</string>
+    <string name="m3_weather_refresh_desc">Refresh weather</string>
+    <string name="m3_weather_setup_required">Set up QWeather</string>
+    <string name="m3_weather_location_needed">Location needed</string>
+    <string name="m3_weather_tap_to_refresh">Tap to load weather</string>
+
+    <!-- Weather condition labels -->
+    <string name="m3_weather_cond_clear">Sunny</string>
+    <string name="m3_weather_cond_clear_night">Clear</string>
+    <string name="m3_weather_cond_partly_cloudy">Partly cloudy</string>
+    <string name="m3_weather_cond_cloudy">Cloudy</string>
+    <string name="m3_weather_cond_overcast">Overcast</string>
+    <string name="m3_weather_cond_showers">Showers</string>
+    <string name="m3_weather_cond_rain">Rain</string>
+    <string name="m3_weather_cond_thunderstorm">Thunderstorm</string>
+    <string name="m3_weather_cond_snow">Snow</string>
+    <string name="m3_weather_cond_sleet">Sleet</string>
+    <string name="m3_weather_cond_haze">Haze</string>
+    <string name="m3_weather_cond_fog">Fog</string>
+    <string name="m3_weather_cond_windy">Windy</string>
+    <string name="m3_weather_cond_unknown">Weather</string>
+
+    <!-- Minimalist Widget Configuration -->
+    <string name="m3_widget_config_style_group">Widget style</string>
+    <string name="m3_widget_config_color_role">Dynamic color role</string>
+    <string name="m3_widget_color_primary">Primary</string>
+    <string name="m3_widget_color_secondary">Secondary</string>
+    <string name="m3_widget_color_surface">Surface</string>
+    <string name="m3_widget_config_shape">Expressive shape</string>
+    <string name="m3_widget_shape_scallop">Scallop</string>
+    <string name="m3_widget_shape_cookie">Cookie</string>
+    <string name="m3_widget_shape_clover">Clover</string>
+    <string name="m3_widget_shape_pill">Pill</string>
+    <string name="m3_widget_config_apply">Apply to widget</string>
+    <string name="m3_widget_config_open_weather">Weather &amp; privacy settings</string>
+    <string name="m3_widget_config_setup_hint">Configure your QWeather API key and location in Weather settings to load live forecasts.</string>
+
+    <!-- Location Privacy by Design -->
+    <string name="m3_privacy_group_title">Location privacy</string>
+    <string name="m3_privacy_query_level_title">Weather query precision</string>
+    <string name="m3_privacy_level_accurate">1 km</string>
+    <string name="m3_privacy_level_balanced">3 km</string>
+    <string name="m3_privacy_level_private">5 km</string>
+    <string name="m3_privacy_level_strict">10 km</string>
+    <string name="m3_privacy_level_city_only">City</string>
+    <string name="m3_privacy_current_summary_manual">Active mode: Manual location (device GPS is not used).</string>
+    <string name="m3_privacy_current_summary_auto">Active query precision: %1$s · Raw GPS is quantized locally before network requests and is not stored on disk.</string>
+    <string name="m3_privacy_impact_title">Forecast precision &amp; privacy scope</string>
+    <string name="m3_privacy_impact_message">Larger quantization regions may reduce accuracy for localized rain, mountain microclimates, and hyper-local severe weather. Spatial quantization reduces coordinate precision sent to third parties, and is not an absolute anonymity guarantee.</string>
+    <string name="m3_privacy_display_precision_title">Widget location display</string>
+    <string name="m3_privacy_display_city">City</string>
+    <string name="m3_privacy_display_approximate">Area</string>
+    <string name="m3_privacy_display_precise">Detailed</string>
+    <string name="m3_privacy_display_decoupled_note">Controls only the label shown on weather widgets; independent from weather API query precision.</string>
 </resources>

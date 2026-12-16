@@ -16,10 +16,15 @@ object LocationChangePolicy {
         object RequestFresh : Decision()
     }
 
-    fun decide(manualLocationEnabled: Boolean, manualRefresh: Boolean, candidates: List<LocationCandidate>): Decision = when {
+    fun decide(
+        manualLocationEnabled: Boolean,
+        manualRefresh: Boolean,
+        candidates: List<LocationCandidate>,
+        approximatePermissionOnly: Boolean = false
+    ): Decision = when {
         manualLocationEnabled -> Decision.SkipManual
         manualRefresh -> Decision.RequestFresh
-        else -> LocationCandidates.bestUsable(candidates)
+        else -> LocationCandidates.bestUsable(candidates, approximatePermissionOnly)
             ?.let { Decision.UseLastKnown(it) }
             ?: Decision.RequestFresh
     }

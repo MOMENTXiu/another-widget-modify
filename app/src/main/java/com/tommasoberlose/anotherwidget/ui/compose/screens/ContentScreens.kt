@@ -1,6 +1,7 @@
 package com.tommasoberlose.anotherwidget.ui.compose.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -79,6 +80,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.location.LocationDisplayPrecision
+import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyLevel
+import com.tommasoberlose.anotherwidget.core.location.PrivacySettingsSnapshot
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.ui.compose.components.SegmentedChoiceRow
@@ -367,7 +371,10 @@ fun WeatherScreen(
     onClearDraftSecrets: () -> Unit,
     onSelectTempUnit: (String) -> Unit,
     onSelectRefreshPeriod: (Int) -> Unit,
-    onSelectIconPack: (Int) -> Unit
+    onSelectIconPack: (Int) -> Unit,
+    privacySettings: PrivacySettingsSnapshot = PrivacySettingsSnapshot(),
+    onSelectPrivacyLevel: (LocationPrivacyLevel) -> Unit = {},
+    onSelectDisplayPrecision: (LocationDisplayPrecision) -> Unit = {}
 ) {
     var showSwitchToAutoDialog by remember { mutableStateOf(false) }
 
@@ -481,6 +488,79 @@ fun WeatherScreen(
                             subtitle = stringResource(R.string.compose_weather_use_auto_subtitle),
                             leadingIcon = Icons.Rounded.MyLocation,
                             onClick = { showSwitchToAutoDialog = true }
+                        )
+                    }
+                }
+            }
+
+            item {
+                val activeLevelLabel = when (privacySettings.privacyLevel) {
+                    LocationPrivacyLevel.ACCURATE -> stringResource(R.string.m3_privacy_level_accurate)
+                    LocationPrivacyLevel.BALANCED -> stringResource(R.string.m3_privacy_level_balanced)
+                    LocationPrivacyLevel.PRIVATE -> stringResource(R.string.m3_privacy_level_private)
+                    LocationPrivacyLevel.STRICT -> stringResource(R.string.m3_privacy_level_strict)
+                    LocationPrivacyLevel.CITY_ONLY -> stringResource(R.string.m3_privacy_level_city_only)
+                    LocationPrivacyLevel.MANUAL -> stringResource(R.string.m3_privacy_level_city_only)
+                }
+                SettingsGroupCard(title = stringResource(R.string.m3_privacy_group_title)) {
+                    Text(
+                        text = if (settings.isManualLocation) {
+                            stringResource(R.string.m3_privacy_current_summary_manual)
+                        } else {
+                            stringResource(R.string.m3_privacy_current_summary_auto, activeLevelLabel)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            horizontal = AnotherWidgetTokens.HorizontalPadding,
+                            vertical = 12.dp
+                        )
+                    )
+                    if (!settings.isManualLocation) {
+                        SettingsGroupDivider()
+                        SegmentedChoiceRow(
+                            title = stringResource(R.string.m3_privacy_query_level_title),
+                            options = listOf(
+                                LocationPrivacyLevel.ACCURATE to stringResource(R.string.m3_privacy_level_accurate),
+                                LocationPrivacyLevel.BALANCED to stringResource(R.string.m3_privacy_level_balanced),
+                                LocationPrivacyLevel.PRIVATE to stringResource(R.string.m3_privacy_level_private),
+                                LocationPrivacyLevel.STRICT to stringResource(R.string.m3_privacy_level_strict),
+                                LocationPrivacyLevel.CITY_ONLY to stringResource(R.string.m3_privacy_level_city_only)
+                            ),
+                            selected = privacySettings.privacyLevel,
+                            onSelect = onSelectPrivacyLevel
+                        )
+                    }
+                    SettingsGroupDivider()
+                    SegmentedChoiceRow(
+                        title = stringResource(R.string.m3_privacy_display_precision_title),
+                        options = listOf(
+                            LocationDisplayPrecision.CITY to stringResource(R.string.m3_privacy_display_city),
+                            LocationDisplayPrecision.APPROXIMATE to stringResource(R.string.m3_privacy_display_approximate),
+                            LocationDisplayPrecision.PRECISE to stringResource(R.string.m3_privacy_display_precise)
+                        ),
+                        selected = privacySettings.displayPrecision,
+                        onSelect = onSelectDisplayPrecision
+                    )
+                    Text(
+                        text = stringResource(R.string.m3_privacy_display_decoupled_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            horizontal = AnotherWidgetTokens.HorizontalPadding,
+                            vertical = 8.dp
+                        )
+                    )
+                    Box(
+                        modifier = Modifier.padding(
+                            horizontal = AnotherWidgetTokens.HorizontalPadding,
+                            vertical = 10.dp
+                        )
+                    ) {
+                        StatusBanner(
+                            title = stringResource(R.string.m3_privacy_impact_title),
+                            message = stringResource(R.string.m3_privacy_impact_message),
+                            severity = StatusBannerSeverity.INFO
                         )
                     }
                 }
