@@ -1,0 +1,11 @@
+ M README.md
+ M app/build.gradle
+ M app/src/main/AndroidManifest.xml
+ M app/src/main/java/com/tommasoberlose/anotherwidget/helpers/IntentHelper.kt
+ M app/src/main/java/com/tommasoberlose/anotherwidget/ui/activities/MainActivity.kt
+ M app/src/main/java/com/tommasoberlose/anotherwidget/ui/widgets/AlignedWidget.kt
+ M app/src/main/java/com/tommasoberlose/anotherwidget/ui/widgets/MainWidget.kt
+ M app/src/main/java/com/tommasoberlose/anotherwidget/ui/widgets/StandardWidget.kt
+ M app/src/main/res/values/strings.xml
+ M app/src/main/res/xml/the_widget_info.xml
+?? app/src/main/res/xml/wide_widget_info.xml

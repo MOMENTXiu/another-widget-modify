@@ -1,0 +1,120 @@
+name: Android quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '32 19 * * 3'
+  workflow_dispatch:
+    inputs:
+      policy:
+        type: choice
+        options: [legacy, modern]
+        default: legacy
+        required: true
+
+permissions:
+  contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  POLICY: ${{ inputs.policy || 'legacy' }}
+
+jobs:
+  host:
+    name: Contracts, build and known-failure comparison
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify evidence and gates
+        run: |
+          python -m pip install Pillow==13.0.0
+          python qa/test_gates.py
+          python qa/snapshot.py "$RUNNER_TEMP/reference"
+          python qa/prepare.py
+      - name: Verify reference and PR scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$BASE_SHA" ]]; then
+            python qa/reference.py "$BASE_SHA"
+          else
+            python qa/reference.py
+          fi
+      - name: Install Android tools with runner JDK
+        run: |
+          sdkmanager 'platforms;android-31' 'build-tools;30.0.2' 'build-tools;36.0.0'
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y llvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '11'
+      - name: Run policy without suppressing Lint
+        run: python qa/check.py --policy "$POLICY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            build/quality/
+            app/build/dependencies.json
+            app/build/test-results/
+            app/build/reports/
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+            app/build/outputs/apk/release/*unsigned.apk
+  runtime:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ['36', '37.0']
+    env:
+      ANDROID_SERIAL: emulator-5554
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Boot disposable offline AOSP device
+        run: |
+          python -m pip install Pillow==13.0.0
+          python qa/prepare.py
+          image="system-images;android-$PLATFORM;default;x86_64"
+          sdkmanager 'platform-tools' 'emulator' 'platforms;android-31' 'build-tools;30.0.2' "$image"
+          echo no | avdmanager create avd -n reference -k "$image"
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" @reference -port 5554 -no-audio -no-window -no-snapshot -gpu swiftshader -timezone Etc/UTC -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 360 adb -s "$ANDROID_SERIAL" wait-for-device
+          timeout 360 bash -c 'until adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          test "$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk)" = "${PLATFORM%%.*}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '11'
+      - run: bash qa/device.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-${{ matrix.platform }}-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            build/runtime-*/
+            ${{ runner.temp }}/emulator.log

@@ -1,0 +1,35 @@
+{
+  "exact": true,
+  "images": {
+    "widget-0-656.png": {
+      "status": "PASS",
+      "meanMax": 0.0,
+      "changed": 0.0
+    },
+    "widget-0-892.png": {
+      "status": "PASS",
+      "meanMax": 0.0,
+      "changed": 0.0
+    },
+    "widget-1-656.png": {
+      "status": "PASS",
+      "meanMax": 0.0,
+      "changed": 0.0
+    },
+    "widget-1-892.png": {
+      "status": "PASS",
+      "meanMax": 0.0,
+      "changed": 0.0
+    },
+    "widget-2-656.png": {
+      "status": "PASS",
+      "meanMax": 0.0,
+      "changed": 0.0
+    },
+    "widget-2-892.png": {
+      "status": "PASS",
+      "meanMax": 0.0,
+      "changed": 0.0
+    }
+  }
+}

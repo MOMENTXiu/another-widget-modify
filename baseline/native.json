@@ -1,0 +1,1028 @@
+{
+  "workspaceDebug": {
+    "sha256": "acbeaebd3a1ef5ccb383424f61082ebcfd92b052738c88958117e75aa41208d2",
+    "zipalignExit": 1,
+    "libraries": {
+      "lib/arm64-v8a/libRSSupport.so": {
+        "sha256": "742f14255f7fef22836543d15efa58109ec5a4476cc348bcc77e19d6aa767a65",
+        "size": 1236904,
+        "offset": 7368704,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/arm64-v8a/librealm-jni.so": {
+        "sha256": "15f3680a7d38129311c897899192664877dbe4b90ed88ea3b8fd93cfa286c9c1",
+        "size": 5178912,
+        "offset": 8605696,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/arm64-v8a/librsjni.so": {
+        "sha256": "78431e398edb78091f31079f47478df270d50e32c2bc52869542db17ec7c1c03",
+        "size": 72000,
+        "offset": 13787136,
+        "zipAligned": false,
+        "loads": [
+          [
+            65536,
+            0
+          ],
+          [
+            65536,
+            0
+          ]
+        ],
+        "elfAligned": true
+      },
+      "lib/arm64-v8a/librsjni_androidx.so": {
+        "sha256": "2223c4b74b487e3cf863ea53004aae901c033a0be87d8f1b83fb7397db2ff0cb",
+        "size": 70192,
+        "offset": 13860864,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/libRSSupport.so": {
+        "sha256": "76dfbfb158c03fa4257f4826e5cc776967d22a10472daad97471a5d4b002f56e",
+        "size": 866420,
+        "offset": 13934592,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librealm-jni.so": {
+        "sha256": "ad5a8a3341804fd4a917eab3ed622d9ce94b5b939c0de0a9c0cae715e831f80f",
+        "size": 3720492,
+        "offset": 14802944,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librsjni.so": {
+        "sha256": "ca754bc0d51764af3286ce6ef088473479062738648c596c8ff61fa21ab3530e",
+        "size": 59888,
+        "offset": 18526208,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librsjni_androidx.so": {
+        "sha256": "b85df50798c21d3e68e7f1ad4e62fcd296cf6378a8c9c37ec3c2bc98ec05f604",
+        "size": 54256,
+        "offset": 18587648,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/libRSSupport.so": {
+        "sha256": "dbfc5ae177ef690758ad47e3f5da37fb68f8e4d1aee118e35989a81ff5315fa7",
+        "size": 1284312,
+        "offset": 18644992,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librealm-jni.so": {
+        "sha256": "ad4ff6653f544857ad9e6aa393c99c613bdaaf935461c227414ce9090e8c221d",
+        "size": 5523292,
+        "offset": 19931136,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librsjni.so": {
+        "sha256": "297f7750e7b435938aa32459867c6a4d8623215034bbd66328c0628f9d1604bf",
+        "size": 57956,
+        "offset": 25456640,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librsjni_androidx.so": {
+        "sha256": "e462b50adf7864728229b340f594bcedb89fd3447167bd3b059880b6441d4aaa",
+        "size": 65288,
+        "offset": 25518080,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/libRSSupport.so": {
+        "sha256": "f3fd63755dfbfcbc68b70c09a3b5d7dd22abc17e4d696f21e6505fba5c1eda8e",
+        "size": 1301136,
+        "offset": 25583616,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librealm-jni.so": {
+        "sha256": "7077c86696bb600b5ed523276aad12541f8e2667d456a30704187b9048062dba",
+        "size": 5786712,
+        "offset": 26886144,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librsjni.so": {
+        "sha256": "d08807dd6762afe99625fcf9f0915be8aecad30fc4e5f0b7296407f09dcd0fd3",
+        "size": 67912,
+        "offset": 32673792,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librsjni_androidx.so": {
+        "sha256": "49165a8e0b5a2253d35e36ba4a44077dec03d0ee0fc99a2dc0edfa537c70f7c5",
+        "size": 74256,
+        "offset": 32743424,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      }
+    }
+  },
+  "debug": {
+    "sha256": "494c748aa91f7ca898db6be0d917a1ce3d9c41f18a3a42ae71da8bb430b2e51e",
+    "zipalignExit": 1,
+    "libraries": {
+      "lib/arm64-v8a/libRSSupport.so": {
+        "sha256": "742f14255f7fef22836543d15efa58109ec5a4476cc348bcc77e19d6aa767a65",
+        "size": 1236904,
+        "offset": 7368704,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/arm64-v8a/librealm-jni.so": {
+        "sha256": "15f3680a7d38129311c897899192664877dbe4b90ed88ea3b8fd93cfa286c9c1",
+        "size": 5178912,
+        "offset": 8605696,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/arm64-v8a/librsjni.so": {
+        "sha256": "78431e398edb78091f31079f47478df270d50e32c2bc52869542db17ec7c1c03",
+        "size": 72000,
+        "offset": 13787136,
+        "zipAligned": false,
+        "loads": [
+          [
+            65536,
+            0
+          ],
+          [
+            65536,
+            0
+          ]
+        ],
+        "elfAligned": true
+      },
+      "lib/arm64-v8a/librsjni_androidx.so": {
+        "sha256": "2223c4b74b487e3cf863ea53004aae901c033a0be87d8f1b83fb7397db2ff0cb",
+        "size": 70192,
+        "offset": 13860864,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/libRSSupport.so": {
+        "sha256": "76dfbfb158c03fa4257f4826e5cc776967d22a10472daad97471a5d4b002f56e",
+        "size": 866420,
+        "offset": 13934592,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librealm-jni.so": {
+        "sha256": "ad5a8a3341804fd4a917eab3ed622d9ce94b5b939c0de0a9c0cae715e831f80f",
+        "size": 3720492,
+        "offset": 14802944,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librsjni.so": {
+        "sha256": "ca754bc0d51764af3286ce6ef088473479062738648c596c8ff61fa21ab3530e",
+        "size": 59888,
+        "offset": 18526208,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librsjni_androidx.so": {
+        "sha256": "b85df50798c21d3e68e7f1ad4e62fcd296cf6378a8c9c37ec3c2bc98ec05f604",
+        "size": 54256,
+        "offset": 18587648,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/libRSSupport.so": {
+        "sha256": "dbfc5ae177ef690758ad47e3f5da37fb68f8e4d1aee118e35989a81ff5315fa7",
+        "size": 1284312,
+        "offset": 18644992,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librealm-jni.so": {
+        "sha256": "ad4ff6653f544857ad9e6aa393c99c613bdaaf935461c227414ce9090e8c221d",
+        "size": 5523292,
+        "offset": 19931136,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librsjni.so": {
+        "sha256": "297f7750e7b435938aa32459867c6a4d8623215034bbd66328c0628f9d1604bf",
+        "size": 57956,
+        "offset": 25456640,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librsjni_androidx.so": {
+        "sha256": "e462b50adf7864728229b340f594bcedb89fd3447167bd3b059880b6441d4aaa",
+        "size": 65288,
+        "offset": 25518080,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/libRSSupport.so": {
+        "sha256": "f3fd63755dfbfcbc68b70c09a3b5d7dd22abc17e4d696f21e6505fba5c1eda8e",
+        "size": 1301136,
+        "offset": 25583616,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librealm-jni.so": {
+        "sha256": "7077c86696bb600b5ed523276aad12541f8e2667d456a30704187b9048062dba",
+        "size": 5786712,
+        "offset": 26886144,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librsjni.so": {
+        "sha256": "d08807dd6762afe99625fcf9f0915be8aecad30fc4e5f0b7296407f09dcd0fd3",
+        "size": 67912,
+        "offset": 32673792,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librsjni_androidx.so": {
+        "sha256": "49165a8e0b5a2253d35e36ba4a44077dec03d0ee0fc99a2dc0edfa537c70f7c5",
+        "size": 74256,
+        "offset": 32743424,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      }
+    }
+  },
+  "release": {
+    "sha256": "75d47b6295db1ec81054eb0147145f7dd2c75ec05a29c66877a6e617a8c7479f",
+    "zipalignExit": 1,
+    "libraries": {
+      "lib/arm64-v8a/libRSSupport.so": {
+        "sha256": "742f14255f7fef22836543d15efa58109ec5a4476cc348bcc77e19d6aa767a65",
+        "size": 1236904,
+        "offset": 5754880,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/arm64-v8a/librealm-jni.so": {
+        "sha256": "15f3680a7d38129311c897899192664877dbe4b90ed88ea3b8fd93cfa286c9c1",
+        "size": 5178912,
+        "offset": 6991872,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/arm64-v8a/librsjni.so": {
+        "sha256": "78431e398edb78091f31079f47478df270d50e32c2bc52869542db17ec7c1c03",
+        "size": 72000,
+        "offset": 12173312,
+        "zipAligned": true,
+        "loads": [
+          [
+            65536,
+            0
+          ],
+          [
+            65536,
+            0
+          ]
+        ],
+        "elfAligned": true
+      },
+      "lib/arm64-v8a/librsjni_androidx.so": {
+        "sha256": "2223c4b74b487e3cf863ea53004aae901c033a0be87d8f1b83fb7397db2ff0cb",
+        "size": 70192,
+        "offset": 12247040,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/libRSSupport.so": {
+        "sha256": "76dfbfb158c03fa4257f4826e5cc776967d22a10472daad97471a5d4b002f56e",
+        "size": 866420,
+        "offset": 12320768,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librealm-jni.so": {
+        "sha256": "ad5a8a3341804fd4a917eab3ed622d9ce94b5b939c0de0a9c0cae715e831f80f",
+        "size": 3720492,
+        "offset": 13189120,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librsjni.so": {
+        "sha256": "ca754bc0d51764af3286ce6ef088473479062738648c596c8ff61fa21ab3530e",
+        "size": 59888,
+        "offset": 16912384,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/armeabi-v7a/librsjni_androidx.so": {
+        "sha256": "b85df50798c21d3e68e7f1ad4e62fcd296cf6378a8c9c37ec3c2bc98ec05f604",
+        "size": 54256,
+        "offset": 16973824,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/libRSSupport.so": {
+        "sha256": "dbfc5ae177ef690758ad47e3f5da37fb68f8e4d1aee118e35989a81ff5315fa7",
+        "size": 1284312,
+        "offset": 17031168,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librealm-jni.so": {
+        "sha256": "ad4ff6653f544857ad9e6aa393c99c613bdaaf935461c227414ce9090e8c221d",
+        "size": 5523292,
+        "offset": 18317312,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librsjni.so": {
+        "sha256": "297f7750e7b435938aa32459867c6a4d8623215034bbd66328c0628f9d1604bf",
+        "size": 57956,
+        "offset": 23842816,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86/librsjni_androidx.so": {
+        "sha256": "e462b50adf7864728229b340f594bcedb89fd3447167bd3b059880b6441d4aaa",
+        "size": 65288,
+        "offset": 23904256,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/libRSSupport.so": {
+        "sha256": "f3fd63755dfbfcbc68b70c09a3b5d7dd22abc17e4d696f21e6505fba5c1eda8e",
+        "size": 1301136,
+        "offset": 23969792,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librealm-jni.so": {
+        "sha256": "7077c86696bb600b5ed523276aad12541f8e2667d456a30704187b9048062dba",
+        "size": 5786712,
+        "offset": 25272320,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ],
+          [
+            4096,
+            8192
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librsjni.so": {
+        "sha256": "d08807dd6762afe99625fcf9f0915be8aecad30fc4e5f0b7296407f09dcd0fd3",
+        "size": 67912,
+        "offset": 31059968,
+        "zipAligned": false,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            12288
+          ]
+        ],
+        "elfAligned": false
+      },
+      "lib/x86_64/librsjni_androidx.so": {
+        "sha256": "49165a8e0b5a2253d35e36ba4a44077dec03d0ee0fc99a2dc0edfa537c70f7c5",
+        "size": 74256,
+        "offset": 31129600,
+        "zipAligned": true,
+        "loads": [
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ],
+          [
+            4096,
+            0
+          ]
+        ],
+        "elfAligned": false
+      }
+    }
+  }
+}

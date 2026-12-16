@@ -1,0 +1,12 @@
+// Disposable emulator control only. Same code, higher versionCode, same debug signing key.
+gradle.beforeProject { p ->
+    if (p.path == ':app') {
+        p.pluginManager.withPlugin('com.android.application') {
+            p.android.applicationVariants.all { variant ->
+                if (variant.name == 'debug') {
+                    variant.outputs.all { it.versionCodeOverride = 140 }
+                }
+            }
+        }
+    }
+}

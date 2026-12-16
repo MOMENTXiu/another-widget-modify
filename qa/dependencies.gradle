@@ -1,0 +1,23 @@
+// Inventory only. Resolution errors must fail this task.
+gradle.projectsEvaluated {
+    def app = rootProject.project(':app')
+    app.tasks.register('referenceDependencies') {
+        doLast {
+            def graph = [:]
+            ['debugRuntimeClasspath','releaseRuntimeClasspath','debugUnitTestRuntimeClasspath',
+             'debugAndroidTestRuntimeClasspath'].each { name ->
+                graph[name] = app.configurations.getByName(name)
+            }
+            graph['buildscript'] = rootProject.buildscript.configurations.classpath
+            def output = graph.collectEntries { name, config ->
+                assert !config.incoming.resolutionResult.allDependencies.any { it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult }
+                def ids = config.incoming.resolutionResult.allComponents.findAll { it.id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }.collect {
+                    it.id.displayName
+                }.unique().sort()
+                [(name): ids]
+            }
+            new File(app.buildDir, "dependencies.json").text =
+                groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(output)) + "\n"
+        }
+    }
+}

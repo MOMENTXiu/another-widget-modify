@@ -1,0 +1,118 @@
+{
+  "policy": "legacy",
+  "checks": {
+    "contracts": {
+      "status": "PASS",
+      "detail": "Source and specification checks"
+    },
+    "build-unit-dependencies": {
+      "status": "PASS",
+      "detail": {
+        "jvm": 76,
+        "deviceApkCompiled": true
+      }
+    },
+    "lint-release": {
+      "status": "KNOWN_FAILURE",
+      "detail": {
+        "debug": {
+          "Error": 90,
+          "Warning": 941,
+          "Fatal": 53
+        },
+        "release-fatal": {
+          "Fatal": 48
+        }
+      }
+    },
+    "native-debug": {
+      "status": "KNOWN_FAILURE",
+      "detail": {
+        "zipAligned": {
+          "status": "KNOWN_FAILURE",
+          "failures": [
+            "lib/arm64-v8a/libRSSupport.so",
+            "lib/arm64-v8a/librealm-jni.so",
+            "lib/arm64-v8a/librsjni.so",
+            "lib/armeabi-v7a/libRSSupport.so",
+            "lib/armeabi-v7a/librealm-jni.so",
+            "lib/armeabi-v7a/librsjni.so",
+            "lib/armeabi-v7a/librsjni_androidx.so",
+            "lib/x86/librealm-jni.so",
+            "lib/x86/librsjni.so",
+            "lib/x86/librsjni_androidx.so",
+            "lib/x86_64/libRSSupport.so",
+            "lib/x86_64/librsjni.so",
+            "lib/x86_64/librsjni_androidx.so"
+          ],
+          "unexpected": []
+        },
+        "elfAligned": {
+          "status": "KNOWN_FAILURE",
+          "failures": [
+            "lib/arm64-v8a/libRSSupport.so",
+            "lib/arm64-v8a/librealm-jni.so",
+            "lib/arm64-v8a/librsjni_androidx.so",
+            "lib/armeabi-v7a/libRSSupport.so",
+            "lib/armeabi-v7a/librealm-jni.so",
+            "lib/armeabi-v7a/librsjni.so",
+            "lib/armeabi-v7a/librsjni_androidx.so",
+            "lib/x86/libRSSupport.so",
+            "lib/x86/librealm-jni.so",
+            "lib/x86/librsjni.so",
+            "lib/x86/librsjni_androidx.so",
+            "lib/x86_64/libRSSupport.so",
+            "lib/x86_64/librealm-jni.so",
+            "lib/x86_64/librsjni.so",
+            "lib/x86_64/librsjni_androidx.so"
+          ],
+          "unexpected": []
+        }
+      }
+    },
+    "native-release": {
+      "status": "KNOWN_FAILURE",
+      "detail": {
+        "zipAligned": {
+          "status": "KNOWN_FAILURE",
+          "failures": [
+            "lib/arm64-v8a/libRSSupport.so",
+            "lib/arm64-v8a/librealm-jni.so",
+            "lib/arm64-v8a/librsjni_androidx.so",
+            "lib/armeabi-v7a/librsjni.so",
+            "lib/x86/libRSSupport.so",
+            "lib/x86/librsjni.so",
+            "lib/x86_64/librealm-jni.so",
+            "lib/x86_64/librsjni.so"
+          ],
+          "unexpected": []
+        },
+        "elfAligned": {
+          "status": "KNOWN_FAILURE",
+          "failures": [
+            "lib/arm64-v8a/libRSSupport.so",
+            "lib/arm64-v8a/librealm-jni.so",
+            "lib/arm64-v8a/librsjni_androidx.so",
+            "lib/armeabi-v7a/libRSSupport.so",
+            "lib/armeabi-v7a/librealm-jni.so",
+            "lib/armeabi-v7a/librsjni.so",
+            "lib/armeabi-v7a/librsjni_androidx.so",
+            "lib/x86/libRSSupport.so",
+            "lib/x86/librealm-jni.so",
+            "lib/x86/librsjni.so",
+            "lib/x86/librsjni_androidx.so",
+            "lib/x86_64/libRSSupport.so",
+            "lib/x86_64/librealm-jni.so",
+            "lib/x86_64/librsjni.so",
+            "lib/x86_64/librsjni_androidx.so"
+          ],
+          "unexpected": []
+        }
+      }
+    },
+    "device": {
+      "status": "NOT_VERIFIED",
+      "detail": "Separate qa/runtime.py and qa/visual.py jobs"
+    }
+  }
+}

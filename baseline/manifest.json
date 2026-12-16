@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "source": {
+    "revision": "1f4004c811df2620b3ce039d3798f3682c22b887",
+    "tree": "10626c0f346448c075fdb9ca34a7aa717c1679a0",
+    "phase0": "b8b0a473ec7e089a2991d0bfcf2fdef3fadefe54",
+    "branch": "main",
+    "beforeCommit": {
+      "tracked": 1081,
+      "modified": 10,
+      "untracked": 1,
+      "staged": 0,
+      "paths": "initial-status.txt",
+      "diffSha1": "712c45a5df77755d08541ce9f8ed0195a2f3444c",
+      "inventory": "initial-tracked.tsv",
+      "inventorySha256": "c04548b979917e85e322214fc0eb42c13c35049f940b97d614e14495c12b583c"
+    },
+    "snapshot": {
+      "tracked": 1082,
+      "modified": 0,
+      "untracked": 0,
+      "staged": 0,
+      "files": "tracked.tsv",
+      "indexSha256": "e50647bc559d61722d84125d4e89aaa6c74b8c66cdee84110bc270b3e7d5a188"
+    }
+  },
+  "environment": {
+    "os": "macOS 26.7.3 arm64",
+    "jdk": "Zulu 11.0.33.1+1-LTS",
+    "gradle": "6.7.1-all",
+    "agp": "4.2.0",
+    "kotlin": "1.4.32",
+    "realm": "10.4.0",
+    "compileSdk": 31,
+    "targetSdk": 30,
+    "minSdk": 23,
+    "declaredBuildTools": "29.0.3",
+    "effectiveBuildTools": "30.0.2",
+    "zipalign": "36.0.0",
+    "llvmReadelf": "14.0.6",
+    "emulator": "37.2.12",
+    "configuration": "synthetic placeholders, offline host build",
+    "dependencies": "dependencies.json"
+  },
+  "artifacts": {
+    "workspaceDebug": {
+      "sha256": "acbeaebd3a1ef5ccb383424f61082ebcfd92b052738c88958117e75aa41208d2",
+      "zipBad": 13,
+      "elfBad": 15,
+      "count": 16
+    },
+    "debug": {
+      "sha256": "494c748aa91f7ca898db6be0d917a1ce3d9c41f18a3a42ae71da8bb430b2e51e",
+      "zipBad": 13,
+      "elfBad": 15,
+      "count": 16
+    },
+    "release": {
+      "sha256": "75d47b6295db1ec81054eb0147145f7dd2c75ec05a29c66877a6e617a8c7479f",
+      "zipBad": 8,
+      "elfBad": 15,
+      "count": 16
+    }
+  },
+  "native": {
+    "inventory": "native.json",
+    "loadColumns": [
+      "p_align",
+      "(offset-vaddr) mod 16384"
+    ],
+    "badLoadCount": 46,
+    "totalLoadCount": 48,
+    "zip": "KNOWN_FAILURE",
+    "elf": "KNOWN_FAILURE",
+    "sources": {
+      "librealm-jni.so": "io.realm:realm-android-library:10.4.0",
+      "libRSSupport.so": "build-tools/30.0.2/renderscript/lib/packaged",
+      "librsjni.so": "build-tools/30.0.2/renderscript/lib/packaged",
+      "librsjni_androidx.so": "build-tools/30.0.2/renderscript/lib/packaged"
+    }
+  },
+  "tests": {
+    "inventory": "tests.json",
+    "originalJvm": 71,
+    "originalDevice": 12,
+    "currentJvm": 76,
+    "currentDevice": 22,
+    "jvm": "PASS",
+    "sourceContracts": "PASS",
+    "host": "host-report.json",
+    "controlVersion": 140,
+    "controlSha256": "2ec76aa9e37830602d0cbf60294bcc6775749263f5a4b89d52e196964c9e5eac"
+  },
+  "build": {
+    "debug": "PASS",
+    "testApk": "PASS",
+    "release": "KNOWN_FAILURE",
+    "lintDebug": "KNOWN_FAILURE",
+    "lintRelease": "KNOWN_FAILURE",
+    "releaseArtifact": "unsigned only",
+    "originalFatal": 53,
+    "originalErrors": 90,
+    "originalWarnings": 957,
+    "releaseFatal": 48,
+    "knownIssues": [
+      "lint-debug.json",
+      "lint-release-fatal.json"
+    ],
+    "cleanOfflineWarnings": 941,
+    "referenceOfflineWarnings": 945
+  },
+  "runtime": [
+    {
+      "api": 36,
+      "page": 4096,
+      "abi": "arm64-v8a",
+      "image": "default r02",
+      "status": "PASS",
+      "scope": "disposable emulator control suite only",
+      "evidence": "runtime.json",
+      "visual": "visual-36.json"
+    },
+    {
+      "api": 37,
+      "page": 4096,
+      "abi": "arm64-v8a",
+      "image": "default r06",
+      "status": "PASS",
+      "scope": "disposable emulator control suite only",
+      "evidence": "runtime-37.json",
+      "visual": "visual-37.json"
+    },
+    {
+      "api": 37,
+      "page": 16384,
+      "abi": "arm64-v8a",
+      "image": "google_apis_ps16k 37.0 r08",
+      "status": "KNOWN_FAILURE",
+      "scope": "System reported APK and ELF incompatibility. Runtime tests only passed in compatibility mode.",
+      "evidence": "runtime-37-16k.json",
+      "visual": "visual-37-16k.json",
+      "warning": "visual/16kb-warning.png"
+    }
+  ],
+  "gaps": {
+    "HyperOS": "NOT_VERIFIED",
+    "launcherGestures": "NOT_VERIFIED",
+    "reboot": "NOT_VERIFIED",
+    "userDataUpgrade": "NOT_VERIFIED",
+    "realProviders": "NOT_VERIFIED",
+    "remoteCI": "NOT_VERIFIED",
+    "modernImplementation": "NOT_VERIFIED",
+    "android16_16KB": "NOT_VERIFIED",
+    "native16KBWithoutCompat": "NOT_VERIFIED"
+  }
+}
