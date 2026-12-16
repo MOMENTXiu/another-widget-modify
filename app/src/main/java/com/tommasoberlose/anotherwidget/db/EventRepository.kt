@@ -1,34 +1,23 @@
 package com.tommasoberlose.anotherwidget.db
 
 import android.content.Context
-import android.provider.CalendarContract
-import android.util.Log
 import com.chibatching.kotpref.bulk
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.CalendarHelper.applyFilters
 import com.tommasoberlose.anotherwidget.models.Event
 import com.tommasoberlose.anotherwidget.receivers.UpdatesReceiver
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
-import io.realm.Realm
-import io.realm.RealmResults
-import java.util.*
-import kotlin.Comparator
-import kotlin.collections.ArrayList
+import java.util.Calendar
 
 class EventRepository(val context: Context) {
-    private val realm by lazy { Realm.getDefaultInstance() }
+    private val dao: EventDao by lazy { EventDatabase.getInstance(context).eventDao() }
 
     fun saveEvents(eventList: List<Event>) {
-        realm.executeTransaction { realm ->
-            realm.where(Event::class.java).findAll().deleteAllFromRealm()
-            realm.copyToRealm(eventList)
-        }
+        dao.replaceAll(eventList.map(EventEntity::fromModel))
     }
 
     fun clearEvents() {
-        realm.executeTransaction { realm ->
-            realm.where(Event::class.java).findAll().deleteAllFromRealm()
-        }
+        dao.deleteAll()
     }
 
     fun resetNextEventData() {
@@ -50,21 +39,8 @@ class EventRepository(val context: Context) {
     fun getNextEvent(): Event? {
         val nextEvent = getEventByEventId(Preferences.nextEventId)
         val now = Calendar.getInstance().timeInMillis
-        val limit = Calendar.getInstance().apply {
-            timeInMillis = now
-            when (Preferences.showUntil) {
-                0 -> add(Calendar.HOUR, 3)
-                1 -> add(Calendar.HOUR, 6)
-                2 -> add(Calendar.HOUR, 12)
-                3 -> add(Calendar.DAY_OF_MONTH, 1)
-                4 -> add(Calendar.DAY_OF_MONTH, 3)
-                5 -> add(Calendar.DAY_OF_MONTH, 7)
-                6 -> add(Calendar.MINUTE, 30)
-                7 -> add(Calendar.HOUR, 1)
-                else -> add(Calendar.HOUR, 6)
-            }
-        }
-        val event = if (nextEvent != null && nextEvent.endDate > now && nextEvent.startDate < limit.timeInMillis) {
+        val limit = computeLimitMillis(now)
+        return if (nextEvent != null && nextEvent.endDate > now && nextEvent.startDate < limit) {
             nextEvent
         } else {
             val events = getEvents()
@@ -77,20 +53,10 @@ class EventRepository(val context: Context) {
                 null
             }
         }
-        return try {
-            realm.copyFromRealm(event!!)
-        } catch (ex: Exception) {
-            event
-        }
     }
 
     fun getEventByEventId(id: Long): Event? {
-        val event = realm.where(Event::class.java).equalTo("eventID", id).findFirst()
-        return try {
-            realm.copyFromRealm(event!!)
-        } catch (ex: Exception) {
-            event
-        }
+        return dao.findFirstByEventId(id)?.toModel()
     }
 
     fun goToNextEvent() {
@@ -127,17 +93,21 @@ class EventRepository(val context: Context) {
 
     fun getFutureEvents(): List<Event> {
         val now = Calendar.getInstance().timeInMillis
-        realm.refresh()
-        return realm
-            .where(Event::class.java)
-            .greaterThan("endDate", now)
-            .findAll()
+        return dao.getFutureEvents(now)
+            .map(EventEntity::toModel)
             .applyFilters()
     }
 
     private fun getEvents(): List<Event> {
         val now = Calendar.getInstance().timeInMillis
-        val limit = Calendar.getInstance().apply {
+        val limit = computeLimitMillis(now)
+        return dao.getEventsWithinLimit(now, limit)
+            .map(EventEntity::toModel)
+            .applyFilters()
+    }
+
+    private fun computeLimitMillis(now: Long): Long {
+        return Calendar.getInstance().apply {
             timeInMillis = now
             when (Preferences.showUntil) {
                 0 -> add(Calendar.HOUR, 3)
@@ -150,19 +120,12 @@ class EventRepository(val context: Context) {
                 7 -> add(Calendar.HOUR, 1)
                 else -> add(Calendar.HOUR, 6)
             }
-        }
-        realm.refresh()
-        return realm
-            .where(Event::class.java)
-            .greaterThan("endDate", now)
-            .lessThanOrEqualTo("startDate", limit.timeInMillis)
-            .findAll()
-            .applyFilters()
+        }.timeInMillis
     }
 
     fun getEventsCount(): Int = getEvents().size
 
     fun close() {
-        realm.close()
+        // Room EventDatabase is a process-wide singleton; kept as a no-op for caller compatibility.
     }
 }
