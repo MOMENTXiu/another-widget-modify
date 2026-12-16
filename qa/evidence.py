@@ -30,8 +30,14 @@ def lint(path):
     result = Counter()
     for issue in root.findall("issue"):
         loc = issue.find("location")
-        file = loc.get("file").split("/app/")[-1] if loc is not None else "-"
-        line = loc.get("line", "-") if loc is not None else "-"
+        source = loc.get("file", "") if loc is not None else ""
+        if issue.get("id") == "ObsoleteLintCustomCheck" and source.endswith("/jars/lint.jar"):
+            # The registry identity is stable; Gradle cache roots and hashes are host-specific.
+            file = re.search(r"/([^/]+)/jars/lint\.jar$", source)[1]
+            line = "-"
+        else:
+            file = source.split("/app/")[-1] if loc is not None else "-"
+            line = loc.get("line", "-") if loc is not None else "-"
         message = re.sub(r'[^\s]*?/app/src/', 'src/', issue.attrib["message"])
         if issue.get("id") == "GradleDependency":
             message = message.split(" is available:")[0]

@@ -54,6 +54,17 @@ class Gates(unittest.TestCase):
             path.write_text(template.format("new"))
             self.assertTrue(lint(path) - Counter(old))
 
+    def test_lint_cache_paths_do_not_change_registry_identity(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "lint.xml"
+            template = '<issues><issue id="ObsoleteLintCustomCheck" severity="Warning" message="old"><location file="{}/jars/lint.jar"/></issue></issues>'
+            path.write_text(template.format("/Users/test/.gradle/appcompat-1.2.0"))
+            old = lint(path)
+            path.write_text(template.format("/home/runner/.gradle/appcompat-1.2.0"))
+            self.assertEqual(old, lint(path))
+            path.write_text(template.format("/home/runner/.gradle/other-library-1.0"))
+            self.assertTrue(lint(path) - Counter(old))
+
     def test_rgb_delta_is_visible_even_when_alpha_is_identical(self):
         with TemporaryDirectory() as tmp:
             a, b = [Path(tmp) / name for name in ("a.png", "b.png")]
