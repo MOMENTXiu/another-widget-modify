@@ -2,12 +2,15 @@ package com.tommasoberlose.anotherwidget.ui.compose.screens
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -59,6 +62,7 @@ import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.rules.DateFormatRules
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
 import com.tommasoberlose.anotherwidget.global.Constants
+import com.tommasoberlose.anotherwidget.ui.compose.components.RealWidgetPreview
 import com.tommasoberlose.anotherwidget.ui.compose.components.SegmentedChoiceRow
 import com.tommasoberlose.anotherwidget.ui.compose.components.SettingNavRow
 import com.tommasoberlose.anotherwidget.ui.compose.components.SettingSwitchRow
@@ -67,6 +71,7 @@ import com.tommasoberlose.anotherwidget.ui.compose.components.SettingsGroupDivid
 import com.tommasoberlose.anotherwidget.ui.compose.components.SizeStepperRow
 import com.tommasoberlose.anotherwidget.ui.compose.components.StatusBanner
 import com.tommasoberlose.anotherwidget.ui.compose.components.StatusBannerSeverity
+import com.tommasoberlose.anotherwidget.ui.compose.components.WidgetPreviewCard
 import com.tommasoberlose.anotherwidget.ui.compose.theme.AnotherWidgetTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,15 +123,14 @@ fun AppearanceScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding(),
-            contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
-            verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
-        ) {
+        val previewBadge = stringResource(R.string.compose_preview_badge, "4×1")
+        val previewContentDesc = stringResource(R.string.compose_preview_content_desc)
+        val settingsList: @Composable (Modifier) -> Unit = { listModifier ->
+            LazyColumn(
+                modifier = listModifier,
+                contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
+                verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
+            ) {
             item {
                 SettingsGroupCard(title = stringResource(R.string.compose_appearance_group_layout)) {
                     SegmentedChoiceRow(
@@ -298,6 +302,64 @@ fun AppearanceScreen(
                             }
                         }
                     )
+                }
+            }
+        }
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
+        ) {
+            if (maxWidth >= 840.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = AnotherWidgetTokens.HorizontalPadding),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(0.42f)
+                            .fillMaxHeight()
+                            .padding(vertical = 12.dp)
+                    ) {
+                        WidgetPreviewCard(
+                            badgeText = previewBadge,
+                            previewContentDescription = previewContentDesc,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            RealWidgetPreview(
+                                settings = settings,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    settingsList(Modifier.weight(0.58f).fillMaxHeight())
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    WidgetPreviewCard(
+                        badgeText = previewBadge,
+                        previewContentDescription = previewContentDesc,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = AnotherWidgetTokens.HorizontalPadding,
+                                end = AnotherWidgetTokens.HorizontalPadding,
+                                top = 8.dp,
+                                bottom = 4.dp
+                            )
+                    ) {
+                        RealWidgetPreview(
+                            settings = settings,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    settingsList(Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }

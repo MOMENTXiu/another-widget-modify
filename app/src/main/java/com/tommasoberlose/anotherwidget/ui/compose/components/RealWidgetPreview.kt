@@ -247,7 +247,7 @@ fun RealWidgetPreview(
                             column.addView(tzRow)
                         }
 
-                        val bottomMarginDp = when (Preferences.clockBottomMargin) {
+                        val bottomMarginDp = when (settings.clockBottomMargin) {
                             Constants.ClockBottomMargin.NONE.rawValue -> 0
                             Constants.ClockBottomMargin.SMALL.rawValue -> 4
                             Constants.ClockBottomMargin.LARGE.rawValue -> 16
