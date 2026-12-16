@@ -4,12 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -26,9 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ fun ClockScreen(
     settings: SettingsSnapshot,
     onBack: () -> Unit,
     onToggleClock: (Boolean) -> Unit,
+    onToggleAmPm: (Boolean) -> Unit,
     onClockSizeChange: (Float) -> Unit,
     onOpenTimeZonePicker: () -> Unit,
     onOpenClockAppPicker: () -> Unit
@@ -72,6 +74,7 @@ fun ClockScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding(),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
@@ -82,6 +85,13 @@ fun ClockScreen(
                         title = "Show clock",
                         checked = settings.showClock,
                         onCheckedChange = onToggleClock
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show AM/PM indicator",
+                        subtitle = "Displayed in 12-hour format",
+                        checked = settings.showAMPMIndicator,
+                        onCheckedChange = onToggleAmPm
                     )
                     SettingsGroupDivider()
                     SizeStepperRow(
@@ -97,7 +107,7 @@ fun ClockScreen(
                 SettingsGroupCard(title = "Time zone & tap target") {
                     SettingNavRow(
                         title = "Second time zone",
-                        subtitle = "Configure alternate clock zone",
+                        subtitle = settings.altTimezoneLabel.ifBlank { "System time only" },
                         onClick = onOpenTimeZonePicker
                     )
                     SettingsGroupDivider()
@@ -120,8 +130,17 @@ fun CalendarScreen(
     onBack: () -> Unit,
     onRequestCalendarPermission: () -> Unit,
     onToggleEvents: (Boolean) -> Unit,
-    onOpenGlance: () -> Unit,
-    onOpenEventAppPicker: () -> Unit
+    onToggleAllDay: (Boolean) -> Unit,
+    onToggleDeclined: (Boolean) -> Unit,
+    onToggleInvited: (Boolean) -> Unit,
+    onToggleAccepted: (Boolean) -> Unit,
+    onToggleOnlyBusy: (Boolean) -> Unit,
+    onToggleDiffTime: (Boolean) -> Unit,
+    onToggleMultiLine: (Boolean) -> Unit,
+    onTogglePagingArrows: (Boolean) -> Unit,
+    onToggleOpenEventDetails: (Boolean) -> Unit,
+    onSelectShowUntil: (Int) -> Unit,
+    onOpenGlance: () -> Unit
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -137,7 +156,9 @@ fun CalendarScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding(),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
@@ -160,6 +181,13 @@ fun CalendarScreen(
                         onCheckedChange = onToggleEvents
                     )
                     SettingsGroupDivider()
+                    SegmentedChoiceRow(
+                        title = "Look-ahead window",
+                        options = listOf(0 to "3h", 1 to "6h", 2 to "12h", 3 to "1d", 5 to "7d"),
+                        selected = settings.showUntil.let { if (it in listOf(0, 1, 2, 3, 5)) it else 1 },
+                        onSelect = onSelectShowUntil
+                    )
+                    SettingsGroupDivider()
                     SettingNavRow(
                         title = "Second Row placement",
                         subtitle = if (settings.showEventsAsGlanceProvider) {
@@ -169,11 +197,66 @@ fun CalendarScreen(
                         },
                         onClick = onOpenGlance
                     )
+                }
+            }
+            item {
+                SettingsGroupCard(title = "Filters & display") {
+                    SettingSwitchRow(
+                        title = "Show all-day events",
+                        checked = settings.calendarAllDay,
+                        onCheckedChange = onToggleAllDay
+                    )
                     SettingsGroupDivider()
-                    SettingNavRow(
-                        title = "Event tap target",
-                        subtitle = "Single owner for event click behavior",
-                        onClick = onOpenEventAppPicker
+                    SettingSwitchRow(
+                        title = "Show declined events",
+                        checked = settings.showDeclinedEvents,
+                        onCheckedChange = onToggleDeclined
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show invited events",
+                        checked = settings.showInvitedEvents,
+                        onCheckedChange = onToggleInvited
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show accepted events",
+                        checked = settings.showAcceptedEvents,
+                        onCheckedChange = onToggleAccepted
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show only busy events",
+                        checked = settings.showOnlyBusyEvents,
+                        onCheckedChange = onToggleOnlyBusy
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show time remaining",
+                        checked = settings.showDiffTime,
+                        onCheckedChange = onToggleDiffTime
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Allow multi-line event title",
+                        checked = settings.showNextEventOnMultipleLines,
+                        onCheckedChange = onToggleMultiLine
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show event paging arrows",
+                        checked = settings.showNextEvent,
+                        onCheckedChange = onTogglePagingArrows
+                    )
+                }
+            }
+            item {
+                SettingsGroupCard(title = "Event tap behavior") {
+                    SettingSwitchRow(
+                        title = "Open event details on tap",
+                        subtitle = "Single owner for calendar event click action (off = open calendar day)",
+                        checked = settings.openEventDetails,
+                        onCheckedChange = onToggleOpenEventDetails
                     )
                 }
             }
@@ -194,13 +277,22 @@ fun WeatherScreen(
     onClearManualLocation: () -> Unit,
     onUpdateHost: (String) -> Unit,
     onUpdateApiKey: (String) -> Unit,
+    onMarkClearApiKey: () -> Unit,
     onUpdateAndroidRestriction: (Boolean) -> Unit,
     onTestCredentials: () -> Unit,
     onSaveCredentials: () -> Unit,
+    onClearDraftSecrets: () -> Unit,
     onSelectTempUnit: (String) -> Unit,
-    onSelectRefreshPeriod: (Int) -> Unit
+    onSelectRefreshPeriod: (Int) -> Unit,
+    onSelectIconPack: (Int) -> Unit
 ) {
     var showSwitchToAutoDialog by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            onClearDraftSecrets()
+        }
+    }
 
     if (showSwitchToAutoDialog) {
         AlertDialog(
@@ -236,10 +328,29 @@ fun WeatherScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding(),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
+            if (settings.weatherProviderError.isNotBlank()) {
+                item {
+                    StatusBanner(
+                        title = "Weather provider error",
+                        message = settings.weatherProviderError,
+                        severity = StatusBannerSeverity.ERROR
+                    )
+                }
+            }
+            if (settings.weatherProviderLocationError.isNotBlank()) {
+                item {
+                    StatusBanner(
+                        title = "Location error",
+                        message = settings.weatherProviderLocationError,
+                        severity = StatusBannerSeverity.WARNING
+                    )
+                }
+            }
             if (!settings.isManualLocation && !hasLocationPermission) {
                 item {
                     StatusBanner(
@@ -290,11 +401,27 @@ fun WeatherScreen(
                             .padding(AnotherWidgetTokens.HorizontalPadding),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = if (settings.hasQWeatherApiKey) "API key configured (masked)" else "API key not set",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = when {
+                                    draft.clearApiKey -> "Stored API key will be cleared on Save"
+                                    settings.hasQWeatherApiKey -> "API key configured (leave blank to keep)"
+                                    else -> "API key not set"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (settings.hasQWeatherApiKey && !draft.clearApiKey) {
+                                TextButton(onClick = onMarkClearApiKey) {
+                                    Text("Clear key")
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = draft.host,
                             onValueChange = onUpdateHost,
@@ -305,7 +432,7 @@ fun WeatherScreen(
                         OutlinedTextField(
                             value = draft.apiKey,
                             onValueChange = onUpdateApiKey,
-                            label = { Text("API Key (kept in memory until Save)") },
+                            label = { Text("New API Key (in-memory until Save)") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth()
@@ -342,7 +469,7 @@ fun WeatherScreen(
                             }
                             Button(
                                 onClick = onSaveCredentials,
-                                enabled = !draft.isSaving,
+                                enabled = draft.canSave,
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
@@ -355,7 +482,7 @@ fun WeatherScreen(
             }
 
             item {
-                SettingsGroupCard(title = "Units & refresh") {
+                SettingsGroupCard(title = "Units, refresh & icons") {
                     SegmentedChoiceRow(
                         title = "Temperature unit",
                         options = listOf("C" to "°C", "F" to "°F"),
@@ -365,9 +492,16 @@ fun WeatherScreen(
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
                         title = "Check interval (3h forecast cache reused)",
-                        options = listOf(0 to "30m", 1 to "1h", 2 to "3h", 3 to "6h"),
-                        selected = settings.weatherRefreshPeriod.coerceIn(0, 3),
+                        options = listOf(0 to "30m", 1 to "1h", 2 to "3h", 3 to "6h", 4 to "12h", 5 to "24h"),
+                        selected = settings.weatherRefreshPeriod.coerceIn(0, 5),
                         onSelect = onSelectRefreshPeriod
+                    )
+                    SettingsGroupDivider()
+                    SegmentedChoiceRow(
+                        title = "Weather icon pack",
+                        options = listOf(0 to "Google", 1 to "Default", 2 to "Min", 3 to "Mono"),
+                        selected = settings.weatherIconPack.coerceIn(0, 3),
+                        onSelect = onSelectIconPack
                     )
                 }
             }
@@ -389,9 +523,12 @@ fun GlanceScreen(
     onToggleGreetings: (Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
-    onUpdateCustomNotes: (String) -> Unit
+    onUpdateCustomNotes: (String) -> Unit,
+    onOpenMusicFilter: () -> Unit,
+    onOpenNotificationsFilter: () -> Unit,
+    onOpenMediaFormat: () -> Unit
 ) {
-    var notesDraft by remember(settings.customNotes) { mutableStateOf(settings.customNotes) }
+    var notesDraft by rememberSaveable(settings.customNotes) { mutableStateOf(settings.customNotes) }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -408,6 +545,7 @@ fun GlanceScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding(),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
@@ -431,13 +569,15 @@ fun GlanceScreen(
                     SettingSwitchRow(
                         title = "Playing media",
                         checked = settings.showMusic,
-                        onCheckedChange = onToggleMusic
+                        onCheckedChange = onToggleMusic,
+                        onRowClick = onOpenMusicFilter
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
                         title = "Notifications",
                         checked = settings.showNotifications,
-                        onCheckedChange = onToggleNotifications
+                        onCheckedChange = onToggleNotifications,
+                        onRowClick = onOpenNotificationsFilter
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
@@ -456,6 +596,12 @@ fun GlanceScreen(
                         title = "Greetings",
                         checked = settings.showGreetings,
                         onCheckedChange = onToggleGreetings
+                    )
+                    SettingsGroupDivider()
+                    SettingNavRow(
+                        title = "Media info format",
+                        subtitle = "Customize title, artist & album template",
+                        onClick = onOpenMediaFormat
                     )
                 }
             }

@@ -1,12 +1,15 @@
 package com.tommasoberlose.anotherwidget.modern
 
+import androidx.lifecycle.SavedStateHandle
+import com.tommasoberlose.anotherwidget.core.state.SettingsMutation
 import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
 import com.tommasoberlose.anotherwidget.core.state.SettingsStore
-import com.tommasoberlose.anotherwidget.global.Constants
+import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.EditorViewModel
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.GlanceOrderViewModel
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.WeatherConfigViewModel
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.WidgetConfigSessionViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,17 +30,27 @@ import org.junit.Test
 class ComposeViewModelsTest {
     private val mainDispatcher = StandardTestDispatcher()
 
-    private class InMemorySettingsStore : SettingsStore {
-        var snapshot = SettingsSnapshot()
+    private class InMemorySettingsStore(initialApiKey: String = "") : SettingsStore {
+        var storedApiKey: String = initialApiKey
+        var snapshot = SettingsSnapshot(hasQWeatherApiKey = initialApiKey.isNotBlank())
         var savedCredentialsCalls = 0
 
         override fun readSnapshot(): SettingsSnapshot = snapshot
         override fun runTransaction(block: () -> Unit) = block()
-        override fun setQWeatherCredentials(host: String, apiKey: String, androidRestriction: Boolean) {
+        override fun setQWeatherCredentials(
+            host: String,
+            apiKey: String?,
+            clearApiKey: Boolean,
+            androidRestriction: Boolean
+        ) {
             savedCredentialsCalls += 1
+            when {
+                clearApiKey -> storedApiKey = ""
+                apiKey != null -> storedApiKey = apiKey
+            }
             snapshot = snapshot.copy(
                 weatherProviderQWeatherHost = host,
-                hasQWeatherApiKey = apiKey.isNotBlank(),
+                hasQWeatherApiKey = storedApiKey.isNotBlank(),
                 weatherProviderQWeatherAndroidRestriction = androidRestriction
             )
         }
@@ -53,6 +66,13 @@ class ComposeViewModelsTest {
         override fun setDebugMode(enabled: Boolean) {
             snapshot = snapshot.copy(debugMode = enabled)
         }
+        override fun applyMutation(mutation: SettingsMutation) {
+            snapshot = when (mutation) {
+                is SettingsMutation.ShowEvents -> snapshot.copy(showEvents = mutation.enabled)
+                is SettingsMutation.OpenEventDetails -> snapshot.copy(openEventDetails = mutation.enabled)
+                else -> snapshot
+            }
+        }
     }
 
     @Before
@@ -67,42 +87,55 @@ class ComposeViewModelsTest {
     }
 
     @Test
-    fun weatherConfigTestDoesNotPersistAndEditsClearResult() = runTest(mainDispatcher) {
+    fun hostOnlySavePreservesStoredApiKeyAndClearsInMemorySecret() = runTest(mainDispatcher) {
+        val store = InMemorySettingsStore(initialApiKey = "existing-secret-key")
+        val repo = SettingsRepository(store = store, ioDispatcher = mainDispatcher)
+        val vm = WeatherConfigViewModel(repo)
+
+        // Edit only host (leave apiKey blank/untouched) -> existing stored key MUST be preserved!
+        vm.updateHost("new-host.qweatherapi.com")
+        vm.saveCredentials()
+        advanceUntilIdle()
+
+        assertEquals("new-host.qweatherapi.com", repo.settings.value.weatherProviderQWeatherHost)
+        assertEquals("existing-secret-key", store.storedApiKey)
+        assertTrue(repo.settings.value.hasQWeatherApiKey)
+        assertEquals(1L, vm.credentialsSavedEvent.value)
+        assertEquals(1L, SettingsRepository.currentGeneration())
+
+        // Explicit clear removes the stored key
+        vm.markClearStoredApiKey()
+        vm.saveCredentials()
+        advanceUntilIdle()
+
+        assertEquals("", store.storedApiKey)
+        assertFalse(repo.settings.value.hasQWeatherApiKey)
+    }
+
+    @Test
+    fun weatherConfigTestRethrowsCancellationWithoutWritingError() = runTest(mainDispatcher) {
         val store = InMemorySettingsStore()
         val repo = SettingsRepository(store = store, ioDispatcher = mainDispatcher)
         val vm = WeatherConfigViewModel(repo)
 
+        val gate = CompletableDeferred<Pair<Boolean, String>>()
         vm.updateHost("api.qweather.com")
         vm.updateApiKey("in-memory-secret")
-        vm.updateAndroidRestriction(true)
+        vm.testCredentials { _, _, _ -> gate.await() }
+        // Advance so test job starts and suspends on gate
+        mainDispatcher.scheduler.runCurrent()
+        assertTrue(vm.draft.value.isTesting)
+        assertFalse("Save must be disabled while test is running", vm.draft.value.canSave)
 
-        vm.testCredentials { host, key, restricted ->
-            assertEquals("api.qweather.com", host)
-            assertEquals("in-memory-secret", key)
-            assertTrue(restricted)
-            true to "Connected"
-        }
+        // Editing cancels the active test (CancellationException must NOT write an error message)
+        vm.updateHost("other.qweather.com")
+        gate.cancel(CancellationException("cancelled"))
         advanceUntilIdle()
 
-        assertEquals(0, store.savedCredentialsCalls)
-        assertEquals(0L, SettingsRepository.currentGeneration())
-        assertEquals(true, vm.draft.value.testSuccess)
-        assertEquals("Connected", vm.draft.value.testMessage)
-
-        // Editing host clears previous test result
-        vm.updateHost("other.qweather.com")
+        assertFalse(vm.draft.value.isTesting)
         assertNull(vm.draft.value.testSuccess)
         assertNull(vm.draft.value.testMessage)
-
-        // Explicit save persists and increments generation
-        var savedCallback = false
-        vm.saveCredentials { savedCallback = true }
-        advanceUntilIdle()
-
-        assertTrue(savedCallback)
-        assertEquals(1, store.savedCredentialsCalls)
-        assertEquals(1L, SettingsRepository.currentGeneration())
-        assertEquals("other.qweather.com", repo.settings.value.weatherProviderQWeatherHost)
+        assertEquals(0, store.savedCredentialsCalls)
     }
 
     @Test
@@ -124,35 +157,57 @@ class ComposeViewModelsTest {
     }
 
     @Test
-    fun widgetConfigSessionHandlesConfigureFailureSuccessAndReplacementIntent() = runTest(mainDispatcher) {
-        val vm = WidgetConfigSessionViewModel()
+    fun widgetConfigSessionPersistsInSavedStateAndAwaitsRenderBeforeConfirm() = runTest(mainDispatcher) {
+        val handle = SavedStateHandle()
+        val vm = WidgetConfigSessionViewModel(handle)
 
         // Invalid widget ID stays in normal launcher mode
         vm.onLaunchIntent(appWidgetId = 0, isWideWidget = false)
         assertFalse(vm.state.value.isConfigureMode)
 
-        // Valid widget ID enters configure mode
+        // Valid widget ID enters configure mode and persists in SavedStateHandle
         vm.onLaunchIntent(appWidgetId = 17, isWideWidget = true)
-        assertTrue(vm.state.value.isConfigureMode)
-        assertEquals("5×1", vm.state.value.sizeLabel)
+        val recreatedVm = WidgetConfigSessionViewModel(handle)
+        assertTrue(recreatedVm.state.value.isConfigureMode)
+        assertEquals(17, recreatedVm.state.value.appWidgetId)
+        assertEquals("5×1", recreatedVm.state.value.sizeLabel)
 
         // Failed render emits RenderFailed instead of Confirmed
-        vm.confirmAddWidget { false }
+        recreatedVm.confirmAddWidget { false }
         advanceUntilIdle()
-        assertTrue(vm.state.value.outcome is WidgetConfigSessionViewModel.ConfigOutcome.RenderFailed)
+        assertTrue(recreatedVm.state.value.outcome is WidgetConfigSessionViewModel.ConfigOutcome.RenderFailed)
 
         // Replacement intent cancels in-flight confirmation so old ID never confirms
         val slowRender = CompletableDeferred<Boolean>()
-        vm.confirmAddWidget { slowRender.await() }
-        vm.onLaunchIntent(appWidgetId = 29, isWideWidget = false)
+        recreatedVm.confirmAddWidget { slowRender.await() }
+        recreatedVm.onLaunchIntent(appWidgetId = 29, isWideWidget = false)
         slowRender.complete(true)
         advanceUntilIdle()
-        assertEquals(29, vm.state.value.appWidgetId)
-        assertEquals(WidgetConfigSessionViewModel.ConfigOutcome.Idle, vm.state.value.outcome)
+        assertEquals(29, recreatedVm.state.value.appWidgetId)
+        assertEquals(WidgetConfigSessionViewModel.ConfigOutcome.Idle, recreatedVm.state.value.outcome)
 
-        // Successful render emits Confirmed(29)
-        vm.confirmAddWidget { true }
+        // Successful render emits Confirmed(29) only after render completes
+        val renderGate = CompletableDeferred<Boolean>()
+        recreatedVm.confirmAddWidget { renderGate.await() }
+        mainDispatcher.scheduler.runCurrent()
+        assertTrue(recreatedVm.state.value.isConfirming)
+        assertEquals(WidgetConfigSessionViewModel.ConfigOutcome.Idle, recreatedVm.state.value.outcome)
+        renderGate.complete(true)
         advanceUntilIdle()
-        assertEquals(WidgetConfigSessionViewModel.ConfigOutcome.Confirmed(29), vm.state.value.outcome)
+        assertEquals(WidgetConfigSessionViewModel.ConfigOutcome.Confirmed(29), recreatedVm.state.value.outcome)
+    }
+
+    @Test
+    fun editorViewModelPersistsMutationBeforeInvokingSideEffectCallback() = runTest(mainDispatcher) {
+        val store = InMemorySettingsStore()
+        val repo = SettingsRepository(store = store, ioDispatcher = mainDispatcher)
+        val vm = EditorViewModel(repo)
+
+        var seenPersistedValue = false
+        vm.setShowEvents(true) {
+            seenPersistedValue = repo.settings.value.showEvents
+        }
+        advanceUntilIdle()
+        assertTrue(seenPersistedValue)
     }
 }

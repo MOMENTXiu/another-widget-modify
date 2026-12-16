@@ -23,10 +23,19 @@ class SettingsRepositoryTest {
             block()
         }
 
-        override fun setQWeatherCredentials(host: String, apiKey: String, androidRestriction: Boolean) {
+        override fun setQWeatherCredentials(
+            host: String,
+            apiKey: String?,
+            clearApiKey: Boolean,
+            androidRestriction: Boolean
+        ) {
             snapshot = snapshot.copy(
                 weatherProviderQWeatherHost = host,
-                hasQWeatherApiKey = apiKey.isNotBlank(),
+                hasQWeatherApiKey = when {
+                    clearApiKey -> false
+                    apiKey != null -> apiKey.isNotBlank()
+                    else -> snapshot.hasQWeatherApiKey
+                },
                 weatherProviderQWeatherAndroidRestriction = androidRestriction
             )
         }

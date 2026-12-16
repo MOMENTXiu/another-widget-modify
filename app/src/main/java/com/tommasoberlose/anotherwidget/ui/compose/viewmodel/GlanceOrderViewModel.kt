@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.tommasoberlose.anotherwidget.core.rules.GlanceCandidateEngine
 import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Constants
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,8 +16,8 @@ import kotlinx.coroutines.launch
 /**
  * Activity-layer state holder for Second Row / Glance candidate priority ordering (S18).
  *
- * Supports both drag-reordering and TalkBack-accessible move-up / move-down actions writing
- * the exact same `enabledGlanceProviderOrder` preference key.
+ * Serializes rapid move mutations sequentially via [persistQueue] so older persisted snapshots
+ * never clobber newer user moves (I11).
  */
 class GlanceOrderViewModel(
     private val settingsRepository: SettingsRepository,
@@ -30,13 +32,27 @@ class GlanceOrderViewModel(
     )
     val providers: StateFlow<List<Constants.GlanceProviderId>> = _providers.asStateFlow()
 
+    private val pendingWrites = AtomicInteger(0)
+    private val persistQueue = Channel<List<Constants.GlanceProviderId>>(Channel.UNLIMITED)
+
     init {
         viewModelScope.launch {
+            for (ordered in persistQueue) {
+                try {
+                    settingsRepository.saveGlanceProviderOrder(ordered)
+                } finally {
+                    pendingWrites.decrementAndGet()
+                }
+            }
+        }
+        viewModelScope.launch {
             settingsRepository.settings.collect { snap ->
-                _providers.value = GlanceCandidateEngine.resolveProviderOrder(
-                    savedOrderCsv = snap.enabledGlanceProviderOrder,
-                    isFitInstalled = isFitInstalled
-                )
+                if (pendingWrites.get() == 0) {
+                    _providers.value = GlanceCandidateEngine.resolveProviderOrder(
+                        savedOrderCsv = snap.enabledGlanceProviderOrder,
+                        isFitInstalled = isFitInstalled
+                    )
+                }
             }
         }
     }
@@ -71,9 +87,8 @@ class GlanceOrderViewModel(
 
     private fun persistOrder(updated: List<Constants.GlanceProviderId>) {
         _providers.value = updated
-        viewModelScope.launch {
-            settingsRepository.saveGlanceProviderOrder(updated)
-        }
+        pendingWrites.incrementAndGet()
+        persistQueue.trySend(updated)
     }
 
     class Factory(

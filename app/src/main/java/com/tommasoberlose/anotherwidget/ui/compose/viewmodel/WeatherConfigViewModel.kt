@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +16,9 @@ import kotlinx.coroutines.launch
  * Activity-layer state holder for QWeather credentials and location mode (S18).
  *
  * - Keeps API key draft strictly in memory (never written to `SavedStateHandle`, logs, or backup).
- * - Testing credentials never persists preferences and clears its "Tested input" result on any edit.
- * - Saving commits atomically via [SettingsRepository.saveQWeatherCredentials] (bumping generation).
+ * - Tracks [DraftState.apiKeyEdited] and [DraftState.clearApiKey] so saving host or Android
+ *   restriction with an untouched blank API key field NEVER erases an existing stored key (B03).
+ * - Rethrows [CancellationException] during test runs and always resets `isSaving` in `finally` (B04).
  */
 class WeatherConfigViewModel(
     private val settingsRepository: SettingsRepository
@@ -25,32 +27,58 @@ class WeatherConfigViewModel(
     data class DraftState(
         val host: String = "",
         val apiKey: String = "",
+        val apiKeyEdited: Boolean = false,
+        val clearApiKey: Boolean = false,
         val androidRestriction: Boolean = false,
         val isTesting: Boolean = false,
         val testSuccess: Boolean? = null,
         val testMessage: String? = null,
         val isSaving: Boolean = false
-    )
+    ) {
+        val canSave: Boolean get() = !isTesting && !isSaving
+    }
 
     private val _draft = MutableStateFlow(
         DraftState(
             host = settingsRepository.settings.value.weatherProviderQWeatherHost,
             apiKey = "",
+            apiKeyEdited = false,
+            clearApiKey = false,
             androidRestriction = settingsRepository.settings.value.weatherProviderQWeatherAndroidRestriction
         )
     )
     val draft: StateFlow<DraftState> = _draft.asStateFlow()
 
+    private val _credentialsSavedEvent = MutableStateFlow(0L)
+    val credentialsSavedEvent: StateFlow<Long> = _credentialsSavedEvent.asStateFlow()
+
+    private val _manualLocationClearedEvent = MutableStateFlow(0L)
+    val manualLocationClearedEvent: StateFlow<Long> = _manualLocationClearedEvent.asStateFlow()
+
     private var testJob: Job? = null
 
-    fun loadDraftFromSettings(initialApiKey: String = "") {
+    fun loadDraftFromSettings() {
         testJob?.cancel()
         val snap = settingsRepository.settings.value
         _draft.value = DraftState(
             host = snap.weatherProviderQWeatherHost,
-            apiKey = initialApiKey,
+            apiKey = "",
+            apiKeyEdited = false,
+            clearApiKey = false,
             androidRestriction = snap.weatherProviderQWeatherAndroidRestriction
         )
+    }
+
+    fun clearDraftSecrets() {
+        testJob?.cancel()
+        _draft.update {
+            it.copy(
+                apiKey = "",
+                apiKeyEdited = false,
+                clearApiKey = false,
+                isTesting = false
+            )
+        }
     }
 
     fun updateHost(host: String) {
@@ -63,7 +91,28 @@ class WeatherConfigViewModel(
     fun updateApiKey(apiKey: String) {
         testJob?.cancel()
         _draft.update {
-            it.copy(apiKey = apiKey, isTesting = false, testSuccess = null, testMessage = null)
+            it.copy(
+                apiKey = apiKey,
+                apiKeyEdited = true,
+                clearApiKey = false,
+                isTesting = false,
+                testSuccess = null,
+                testMessage = null
+            )
+        }
+    }
+
+    fun markClearStoredApiKey() {
+        testJob?.cancel()
+        _draft.update {
+            it.copy(
+                apiKey = "",
+                apiKeyEdited = true,
+                clearApiKey = true,
+                isTesting = false,
+                testSuccess = null,
+                testMessage = null
+            )
         }
     }
 
@@ -75,16 +124,23 @@ class WeatherConfigViewModel(
     }
 
     fun testCredentials(
-        verifier: suspend (host: String, apiKey: String, androidRestriction: Boolean) -> Pair<Boolean, String>
+        verifier: suspend (host: String, apiKey: String?, androidRestriction: Boolean) -> Pair<Boolean, String>
     ) {
         testJob?.cancel()
         val current = _draft.value
+        val keyToTest: String? = when {
+            current.clearApiKey -> ""
+            current.apiKeyEdited -> current.apiKey.trim()
+            else -> null // null signals caller to test with existing stored key
+        }
         _draft.update { it.copy(isTesting = true, testSuccess = null, testMessage = null) }
         testJob = viewModelScope.launch {
             val (ok, msg) = try {
-                verifier(current.host.trim(), current.apiKey.trim(), current.androidRestriction)
+                verifier(current.host.trim(), keyToTest, current.androidRestriction)
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
-                false to (ex.javaClass.simpleName)
+                false to ex.javaClass.simpleName
             }
             _draft.update {
                 it.copy(
@@ -96,25 +152,42 @@ class WeatherConfigViewModel(
         }
     }
 
-    fun saveCredentials(onSaved: () -> Unit = {}) {
-        testJob?.cancel()
+    fun saveCredentials() {
         val current = _draft.value
+        if (!current.canSave) return
+        testJob?.cancel()
         _draft.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            settingsRepository.saveQWeatherCredentials(
-                host = current.host,
-                apiKey = current.apiKey,
-                androidRestriction = current.androidRestriction
-            )
-            _draft.update { it.copy(isSaving = false) }
-            onSaved()
+            try {
+                val apiKeyToSave: String? = if (current.apiKeyEdited && !current.clearApiKey) {
+                    current.apiKey.trim()
+                } else {
+                    null
+                }
+                settingsRepository.saveQWeatherCredentials(
+                    host = current.host,
+                    apiKey = apiKeyToSave,
+                    androidRestriction = current.androidRestriction,
+                    clearApiKey = current.clearApiKey
+                )
+                _credentialsSavedEvent.update { it + 1L }
+            } finally {
+                _draft.update {
+                    it.copy(
+                        isSaving = false,
+                        apiKey = "",
+                        apiKeyEdited = false,
+                        clearApiKey = false
+                    )
+                }
+            }
         }
     }
 
-    fun clearManualLocation(onCleared: () -> Unit = {}) {
+    fun clearManualLocation() {
         viewModelScope.launch {
             settingsRepository.clearManualLocation()
-            onCleared()
+            _manualLocationClearedEvent.update { it + 1L }
         }
     }
 

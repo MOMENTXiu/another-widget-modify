@@ -4,25 +4,41 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tommasoberlose.anotherwidget.core.rules.DateFormatRules
+import com.tommasoberlose.anotherwidget.core.state.SettingsMutation
 import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
-import com.tommasoberlose.anotherwidget.global.Constants
-import com.tommasoberlose.anotherwidget.global.Preferences
 import java.util.Locale
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
  * Activity-layer state holder for general widget and app settings (S18).
  *
- * Strictly holds no Android `Context`, `Activity`, `View`, or `Uri`. All preference mutations are
- * dispatched through [SettingsRepository] on [viewModelScope].
+ * Strictly holds no Android `Context`, `Activity`, `View`, `Uri`, or `global.Preferences` imports.
+ * All mutations are queued sequentially in intent order through [SettingsRepository] (B11/I11).
  */
 class EditorViewModel(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
+    private data class QueuedMutation(
+        val action: suspend () -> Unit,
+        val onPersisted: (() -> Unit)? = null
+    )
+
     val settings: StateFlow<SettingsSnapshot> = settingsRepository.settings
+
+    private val mutationQueue = Channel<QueuedMutation>(Channel.UNLIMITED)
+
+    init {
+        viewModelScope.launch {
+            for (item in mutationQueue) {
+                item.action()
+                item.onPersisted?.invoke()
+            }
+        }
+    }
 
     fun refreshSnapshot() {
         settingsRepository.refreshSnapshot()
@@ -30,72 +46,69 @@ class EditorViewModel(
 
     // --- Content toggles ---
 
-    fun setShowClock(enabled: Boolean) = updatePref { Preferences.showClock = enabled }
-    fun setShowEvents(enabled: Boolean) = updatePref { Preferences.showEvents = enabled }
-    fun setShowWeather(enabled: Boolean) = updatePref { Preferences.showWeather = enabled }
-    fun setShowAMPMIndicator(enabled: Boolean) = updatePref { Preferences.showAMPMIndicator = enabled }
+    fun setShowClock(enabled: Boolean, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.ShowClock(enabled), onPersisted)
+
+    fun setShowAMPMIndicator(enabled: Boolean) =
+        enqueue(SettingsMutation.ShowAMPMIndicator(enabled))
+
+    fun setShowEvents(enabled: Boolean, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.ShowEvents(enabled), onPersisted)
+
+    fun setShowWeather(enabled: Boolean, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.ShowWeather(enabled), onPersisted)
 
     // --- Calendar ---
 
-    fun setCalendarAllDay(enabled: Boolean) = updatePref { Preferences.calendarAllDay = enabled }
-    fun setShowDeclinedEvents(enabled: Boolean) = updatePref { Preferences.showDeclinedEvents = enabled }
-    fun setShowInvitedEvents(enabled: Boolean) = updatePref { Preferences.showInvitedEvents = enabled }
-    fun setShowAcceptedEvents(enabled: Boolean) = updatePref { Preferences.showAcceptedEvents = enabled }
-    fun setShowOnlyBusyEvents(enabled: Boolean) = updatePref { Preferences.showOnlyBusyEvents = enabled }
-    fun setShowDiffTime(enabled: Boolean) = updatePref { Preferences.showDiffTime = enabled }
-    fun setShowNextEvent(enabled: Boolean) = updatePref { Preferences.showNextEvent = enabled }
-    fun setShowNextEventOnMultipleLines(enabled: Boolean) = updatePref { Preferences.showNextEventOnMultipleLines = enabled }
-    fun setOpenEventDetails(enabled: Boolean) = updatePref { Preferences.openEventDetails = enabled }
-    fun setShowUntil(value: Int) = updatePref { Preferences.showUntil = value.coerceIn(0, 7) }
-    fun setShowEventsAsGlanceProvider(enabled: Boolean) = updatePref { Preferences.showEventsAsGlanceProvider = enabled }
+    fun setCalendarAllDay(enabled: Boolean) = enqueue(SettingsMutation.CalendarAllDay(enabled))
+    fun setShowDeclinedEvents(enabled: Boolean) = enqueue(SettingsMutation.ShowDeclinedEvents(enabled))
+    fun setShowInvitedEvents(enabled: Boolean) = enqueue(SettingsMutation.ShowInvitedEvents(enabled))
+    fun setShowAcceptedEvents(enabled: Boolean) = enqueue(SettingsMutation.ShowAcceptedEvents(enabled))
+    fun setShowOnlyBusyEvents(enabled: Boolean) = enqueue(SettingsMutation.ShowOnlyBusyEvents(enabled))
+    fun setShowDiffTime(enabled: Boolean) = enqueue(SettingsMutation.ShowDiffTime(enabled))
+    fun setShowNextEvent(enabled: Boolean) = enqueue(SettingsMutation.ShowNextEvent(enabled))
+    fun setShowNextEventOnMultipleLines(enabled: Boolean) =
+        enqueue(SettingsMutation.ShowNextEventOnMultipleLines(enabled))
+    fun setOpenEventDetails(enabled: Boolean) = enqueue(SettingsMutation.OpenEventDetails(enabled))
+    fun setShowUntil(value: Int, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.ShowUntil(value.coerceIn(0, 7)), onPersisted)
+    fun setShowEventsAsGlanceProvider(enabled: Boolean) =
+        enqueue(SettingsMutation.ShowEventsAsGlanceProvider(enabled))
 
     // --- Weather display ---
 
     fun setWeatherTempUnit(unit: String) {
         if (unit != "C" && unit != "F") return
-        updatePref { Preferences.weatherTempUnit = unit }
+        enqueue(SettingsMutation.WeatherTempUnit(unit))
     }
 
-    fun setWeatherRefreshPeriod(period: Int) = updatePref {
-        Preferences.weatherRefreshPeriod = period.coerceIn(0, 5)
-    }
+    fun setWeatherRefreshPeriod(period: Int, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.WeatherRefreshPeriod(period.coerceIn(0, 5)), onPersisted)
 
-    fun setWeatherIconPack(pack: Int) = updatePref {
-        Preferences.weatherIconPack = pack.coerceIn(0, 3)
-    }
+    fun setWeatherIconPack(pack: Int) =
+        enqueue(SettingsMutation.WeatherIconPack(pack.coerceIn(0, 3)))
 
     // --- Appearance ---
 
-    fun setWidgetAlign(align: Int) = updatePref {
-        Preferences.widgetAlign = align.coerceIn(0, 2)
+    fun setWidgetAlign(align: Int) = enqueue(SettingsMutation.WidgetAlign(align.coerceIn(0, 2)))
+    fun setShowDividers(enabled: Boolean) = enqueue(SettingsMutation.ShowDividers(enabled))
+    fun setTextMainSize(size: Float) = enqueue(SettingsMutation.TextMainSize(size.coerceIn(8f, 200f)))
+    fun setTextSecondSize(size: Float) = enqueue(SettingsMutation.TextSecondSize(size.coerceIn(8f, 200f)))
+    fun setClockTextSize(size: Float) = enqueue(SettingsMutation.ClockTextSize(size.coerceIn(12f, 300f)))
+    fun setTextShadow(level: Int, isDark: Boolean) =
+        enqueue(SettingsMutation.TextShadow(level.coerceIn(0, 2), isDark))
+
+    fun setCustomFont(font: Int) {
+        // I13: never allow switching to CUSTOM_FONT_DOWNLOADED (2) when no downloaded font file exists.
+        if (font == 2 && settings.value.customFontFile.isBlank()) return
+        enqueue(SettingsMutation.CustomFont(font.coerceIn(0, 2)))
     }
 
-    fun setShowDividers(enabled: Boolean) = updatePref { Preferences.showDividers = enabled }
+    fun setDateFormat(pattern: String) =
+        enqueue(SettingsMutation.DateFormat(pattern.trim().take(128)))
 
-    fun setTextMainSize(size: Float) = updatePref {
-        Preferences.textMainSize = size.coerceIn(8f, 200f)
-    }
-
-    fun setTextSecondSize(size: Float) = updatePref {
-        Preferences.textSecondSize = size.coerceIn(8f, 200f)
-    }
-
-    fun setClockTextSize(size: Float) = updatePref {
-        Preferences.clockTextSize = size.coerceIn(12f, 300f)
-    }
-
-    fun setTextShadow(level: Int, isDark: Boolean) = updatePref {
-        val clamped = level.coerceIn(0, 2)
-        if (isDark) Preferences.textShadowDark = clamped else Preferences.textShadow = clamped
-    }
-
-    fun setCustomFont(font: Int) = updatePref {
-        Preferences.customFont = font.coerceIn(0, Constants.CUSTOM_FONT_DOWNLOADED)
-    }
-
-    fun setDateFormat(pattern: String) = updatePref { Preferences.dateFormat = pattern.trim() }
-    fun setDateCapitalize(enabled: Boolean) = updatePref { Preferences.isDateCapitalize = enabled }
-    fun setDateUppercase(enabled: Boolean) = updatePref { Preferences.isDateUppercase = enabled }
+    fun setDateCasing(capitalize: Boolean, uppercase: Boolean) =
+        enqueue(SettingsMutation.DateCasing(capitalize = capitalize, uppercase = uppercase))
 
     fun validateDatePattern(
         pattern: String,
@@ -114,31 +127,36 @@ class EditorViewModel(
 
     // --- Second Row / Glance ---
 
-    fun setShowNextAlarm(enabled: Boolean) = updatePref { Preferences.showNextAlarm = enabled }
-    fun setShowBatteryCharging(enabled: Boolean) = updatePref { Preferences.showBatteryCharging = enabled }
-    fun setShowDailySteps(enabled: Boolean) = updatePref { Preferences.showDailySteps = enabled }
-    fun setShowGreetings(enabled: Boolean) = updatePref { Preferences.showGreetings = enabled }
-    fun setShowNotifications(enabled: Boolean) = updatePref { Preferences.showNotifications = enabled }
-    fun setShowMusic(enabled: Boolean) = updatePref { Preferences.showMusic = enabled }
-    fun setCustomNotes(notes: String) = updatePref { Preferences.customNotes = notes.take(4096) }
+    fun setShowNextAlarm(enabled: Boolean) = enqueue(SettingsMutation.ShowNextAlarm(enabled))
+    fun setShowBatteryCharging(enabled: Boolean) = enqueue(SettingsMutation.ShowBatteryCharging(enabled))
+    fun setShowDailySteps(enabled: Boolean) = enqueue(SettingsMutation.ShowDailySteps(enabled))
+    fun setShowGreetings(enabled: Boolean, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.ShowGreetings(enabled), onPersisted)
+    fun setShowNotifications(enabled: Boolean) = enqueue(SettingsMutation.ShowNotifications(enabled))
+    fun setShowMusic(enabled: Boolean) = enqueue(SettingsMutation.ShowMusic(enabled))
+    fun setCustomNotes(notes: String) = enqueue(SettingsMutation.CustomNotes(notes.take(4096)))
 
     // --- App Settings ---
 
-    fun setDarkThemePreference(mode: Int) = updatePref { Preferences.darkThemePreference = mode }
-    fun setShowPreview(enabled: Boolean) = updatePref { Preferences.showPreview = enabled }
-    fun setShowWallpaper(enabled: Boolean) = updatePref { Preferences.showWallpaper = enabled }
-    fun dismissXiaomiWarning() = updatePref { Preferences.showXiaomiWarning = false }
+    fun setDarkThemePreference(mode: Int, onPersisted: (() -> Unit)? = null) =
+        enqueue(SettingsMutation.DarkThemePreference(mode), onPersisted)
+    fun setShowPreview(enabled: Boolean) = enqueue(SettingsMutation.ShowPreview(enabled))
+    fun setShowWallpaper(enabled: Boolean) = enqueue(SettingsMutation.ShowWallpaper(enabled))
+    fun dismissXiaomiWarning() = enqueue(SettingsMutation.DismissXiaomiWarning)
 
     fun setDebugMode(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setDebugMode(enabled)
-        }
+        mutationQueue.trySend(
+            QueuedMutation(action = { settingsRepository.setDebugMode(enabled) })
+        )
     }
 
-    private fun updatePref(block: () -> Unit) {
-        viewModelScope.launch {
-            settingsRepository.update(block)
-        }
+    private fun enqueue(mutation: SettingsMutation, onPersisted: (() -> Unit)? = null) {
+        mutationQueue.trySend(
+            QueuedMutation(
+                action = { settingsRepository.apply(mutation) },
+                onPersisted = onPersisted
+            )
+        )
     }
 
     class Factory(private val settingsRepository: SettingsRepository) : ViewModelProvider.Factory {

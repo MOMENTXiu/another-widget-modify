@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,10 +28,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tommasoberlose.anotherwidget.core.rules.DateFormatRules
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
 import com.tommasoberlose.anotherwidget.ui.compose.components.SettingNavRow
@@ -45,6 +52,8 @@ import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.WidgetConfigSession
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,9 +131,11 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding()
         ) {
-            val isExpandedTwoPane = maxWidth >= 840.dp
+            // I08: Only split into two panes when width >= 840dp AND live preview is enabled.
+            val isExpandedTwoPane = maxWidth >= 840.dp && settings.showPreview
             if (isExpandedTwoPane) {
                 Row(
                     modifier = Modifier
@@ -139,9 +150,7 @@ fun HomeScreen(
                             .padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.Top
                     ) {
-                        if (settings.showPreview) {
-                            LiveWidgetPreviewSection(settings = settings, sessionState = sessionState)
-                        }
+                        LiveWidgetPreviewSection(settings = settings, sessionState = sessionState)
                     }
                     HomeSettingsList(
                         settings = settings,
@@ -232,7 +241,12 @@ private fun HomeSettingsList(
             SettingsGroupCard(title = "Content") {
                 SettingSwitchRow(
                     title = "Clock",
-                    subtitle = if (settings.showClock) "${settings.clockTextSize.toInt()} sp" else "Hidden",
+                    subtitle = if (settings.showClock) {
+                        val tz = settings.altTimezoneLabel.ifBlank { "System time" }
+                        "${settings.clockTextSize.toInt()} sp · $tz"
+                    } else {
+                        "Hidden"
+                    },
                     checked = settings.showClock,
                     onCheckedChange = onToggleClock,
                     onRowClick = onOpenClock
@@ -304,30 +318,38 @@ fun LiveWidgetPreviewSection(
     sessionState: WidgetConfigSessionViewModel.SessionState,
     modifier: Modifier = Modifier
 ) {
-    val now = System.currentTimeMillis()
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+
     val locale = Locale.getDefault()
     val dateLine = if (settings.dateFormat.isNotBlank()) {
         when (val res = DateFormatRules.validateAndFormat(
             pattern = settings.dateFormat,
-            epochMillis = now,
+            epochMillis = nowMillis,
             locale = locale,
             capitalizeWords = settings.isDateCapitalize,
             uppercase = settings.isDateUppercase
         )) {
             is DateFormatRules.ValidationResult.Valid -> res.formatted
             is DateFormatRules.ValidationResult.Invalid ->
-                SimpleDateFormat("EEEE, MMM d", locale).format(Date(now))
+                SimpleDateFormat("EEEE, MMM d", locale).format(Date(nowMillis))
         }
     } else {
         DateFormatRules.applyCasing(
-            SimpleDateFormat("EEEE, MMM d", locale).format(Date(now)),
+            SimpleDateFormat("EEEE, MMM d", locale).format(Date(nowMillis)),
             locale = locale,
             capitalizeWords = settings.isDateCapitalize,
             uppercase = settings.isDateUppercase
         )
     }
 
-    val clockLine = SimpleDateFormat("HH:mm", locale).format(Date(now))
+    val clockPattern = if (settings.showAMPMIndicator) "h:mm a" else "HH:mm"
+    val clockLine = SimpleDateFormat(clockPattern, locale).format(Date(nowMillis))
     val align = when (settings.widgetAlign) {
         0 -> Alignment.Start
         1 -> Alignment.End
@@ -352,7 +374,9 @@ fun LiveWidgetPreviewSection(
             if (settings.showClock) {
                 Text(
                     text = clockLine,
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = settings.clockTextSize.coerceIn(18f, 44f).sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = textAlign
                 )
@@ -360,13 +384,21 @@ fun LiveWidgetPreviewSection(
             }
             Text(
                 text = dateLine,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = settings.textMainSize.coerceIn(14f, 28f).sp
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = textAlign
             )
             val secondarySummary = buildList {
                 if (settings.showWeather) {
-                    add(if (settings.isManualLocation) settings.customLocationAdd else "Weather (${settings.weatherTempUnit})")
+                    if (settings.weatherIcon.isNotBlank()) {
+                        add("${settings.weatherTemp.roundToInt()}°${settings.weatherTempUnit}")
+                    } else if (settings.isManualLocation) {
+                        add("${settings.customLocationAdd} (awaiting weather)")
+                    } else {
+                        add("Weather pending")
+                    }
                 }
                 if (settings.showEvents) {
                     add("Calendar active")
@@ -376,7 +408,9 @@ fun LiveWidgetPreviewSection(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = secondarySummary,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = settings.textSecondSize.coerceIn(12f, 20f).sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = textAlign
                 )

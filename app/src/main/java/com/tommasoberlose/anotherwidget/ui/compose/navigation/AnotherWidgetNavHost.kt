@@ -3,6 +3,7 @@ package com.tommasoberlose.anotherwidget.ui.compose.navigation
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -44,14 +45,26 @@ interface MainHostCallbacks {
     fun requestLocationPermission()
     fun openTimeZonePicker()
     fun openLocationPicker()
+    fun openCustomFontPicker()
+    fun openMusicFilter()
+    fun openNotificationsFilter()
+    fun openMediaFormat()
     fun openBackupRestore()
     fun openAppPicker(requestCode: Int)
     fun openUrl(url: String)
     fun onRefreshNow()
+    fun onClearDiagnosticLogs()
     fun onThemeModeChanged(mode: Int)
+    fun onCalendarTogglePersisted(enabled: Boolean)
+    fun onWeatherScheduleChanged()
+    fun onGreetingsTogglePersisted()
     fun onWeatherCredentialsSaved()
     fun onManualLocationCleared()
-    suspend fun verifyQWeatherCredentials(host: String, apiKey: String, androidRestriction: Boolean): Pair<Boolean, String>
+    suspend fun verifyQWeatherCredentials(
+        host: String,
+        apiKey: String?,
+        androidRestriction: Boolean
+    ): Pair<Boolean, String>
     suspend fun renderWidgetForConfirm(appWidgetId: Int): Boolean
 }
 
@@ -67,6 +80,20 @@ fun AnotherWidgetNavHost(
     val weatherDraft by weatherViewModel.draft.collectAsStateWithLifecycle()
     val orderedProviders by glanceViewModel.providers.collectAsStateWithLifecycle()
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
+    val credentialsSavedEvent by weatherViewModel.credentialsSavedEvent.collectAsStateWithLifecycle()
+    val manualLocationClearedEvent by weatherViewModel.manualLocationClearedEvent.collectAsStateWithLifecycle()
+
+    LaunchedEffect(credentialsSavedEvent) {
+        if (credentialsSavedEvent > 0L) {
+            callbacks.onWeatherCredentialsSaved()
+        }
+    }
+
+    LaunchedEffect(manualLocationClearedEvent) {
+        if (manualLocationClearedEvent > 0L) {
+            callbacks.onManualLocationCleared()
+        }
+    }
 
     val isDark = when (settings.darkThemePreference) {
         AppCompatDelegate.MODE_NIGHT_YES -> true
@@ -85,9 +112,17 @@ fun AnotherWidgetNavHost(
                 HomeScreen(
                     settings = settings,
                     sessionState = sessionState,
-                    onToggleClock = editorViewModel::setShowClock,
-                    onToggleCalendar = editorViewModel::setShowEvents,
-                    onToggleWeather = editorViewModel::setShowWeather,
+                    onToggleClock = { editorViewModel.setShowClock(it) },
+                    onToggleCalendar = { enabled ->
+                        editorViewModel.setShowEvents(enabled) {
+                            callbacks.onCalendarTogglePersisted(enabled)
+                        }
+                    },
+                    onToggleWeather = { enabled ->
+                        editorViewModel.setShowWeather(enabled) {
+                            callbacks.onWeatherScheduleChanged()
+                        }
+                    },
                     onOpenClock = { navController.navigate(AnotherWidgetRoutes.CLOCK) },
                     onOpenCalendar = { navController.navigate(AnotherWidgetRoutes.CALENDAR) },
                     onOpenWeather = { navController.navigate(AnotherWidgetRoutes.WEATHER) },
@@ -106,7 +141,8 @@ fun AnotherWidgetNavHost(
                 ClockScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
-                    onToggleClock = editorViewModel::setShowClock,
+                    onToggleClock = { editorViewModel.setShowClock(it) },
+                    onToggleAmPm = editorViewModel::setShowAMPMIndicator,
                     onClockSizeChange = editorViewModel::setClockTextSize,
                     onOpenTimeZonePicker = callbacks::openTimeZonePicker,
                     onOpenClockAppPicker = { callbacks.openAppPicker(1003) }
@@ -119,9 +155,26 @@ fun AnotherWidgetNavHost(
                     hasCalendarPermission = callbacks.hasCalendarPermission(),
                     onBack = { navController.popBackStack() },
                     onRequestCalendarPermission = callbacks::requestCalendarPermission,
-                    onToggleEvents = editorViewModel::setShowEvents,
-                    onOpenGlance = { navController.navigate(AnotherWidgetRoutes.GLANCE) },
-                    onOpenEventAppPicker = { callbacks.openAppPicker(1001) }
+                    onToggleEvents = { enabled ->
+                        editorViewModel.setShowEvents(enabled) {
+                            callbacks.onCalendarTogglePersisted(enabled)
+                        }
+                    },
+                    onToggleAllDay = editorViewModel::setCalendarAllDay,
+                    onToggleDeclined = editorViewModel::setShowDeclinedEvents,
+                    onToggleInvited = editorViewModel::setShowInvitedEvents,
+                    onToggleAccepted = editorViewModel::setShowAcceptedEvents,
+                    onToggleOnlyBusy = editorViewModel::setShowOnlyBusyEvents,
+                    onToggleDiffTime = editorViewModel::setShowDiffTime,
+                    onToggleMultiLine = editorViewModel::setShowNextEventOnMultipleLines,
+                    onTogglePagingArrows = editorViewModel::setShowNextEvent,
+                    onToggleOpenEventDetails = editorViewModel::setOpenEventDetails,
+                    onSelectShowUntil = { value ->
+                        editorViewModel.setShowUntil(value) {
+                            callbacks.onCalendarTogglePersisted(settings.showEvents)
+                        }
+                    },
+                    onOpenGlance = { navController.navigate(AnotherWidgetRoutes.GLANCE) }
                 )
             }
 
@@ -131,23 +184,30 @@ fun AnotherWidgetNavHost(
                     draft = weatherDraft,
                     hasLocationPermission = callbacks.hasLocationPermission(),
                     onBack = { navController.popBackStack() },
-                    onToggleWeather = editorViewModel::setShowWeather,
+                    onToggleWeather = { enabled ->
+                        editorViewModel.setShowWeather(enabled) {
+                            callbacks.onWeatherScheduleChanged()
+                        }
+                    },
                     onRequestLocationPermission = callbacks::requestLocationPermission,
                     onOpenLocationPicker = callbacks::openLocationPicker,
-                    onClearManualLocation = {
-                        weatherViewModel.clearManualLocation(callbacks::onManualLocationCleared)
-                    },
+                    onClearManualLocation = weatherViewModel::clearManualLocation,
                     onUpdateHost = weatherViewModel::updateHost,
                     onUpdateApiKey = weatherViewModel::updateApiKey,
+                    onMarkClearApiKey = weatherViewModel::markClearStoredApiKey,
                     onUpdateAndroidRestriction = weatherViewModel::updateAndroidRestriction,
                     onTestCredentials = {
                         weatherViewModel.testCredentials(callbacks::verifyQWeatherCredentials)
                     },
-                    onSaveCredentials = {
-                        weatherViewModel.saveCredentials(callbacks::onWeatherCredentialsSaved)
-                    },
+                    onSaveCredentials = weatherViewModel::saveCredentials,
+                    onClearDraftSecrets = weatherViewModel::clearDraftSecrets,
                     onSelectTempUnit = editorViewModel::setWeatherTempUnit,
-                    onSelectRefreshPeriod = editorViewModel::setWeatherRefreshPeriod
+                    onSelectRefreshPeriod = { period ->
+                        editorViewModel.setWeatherRefreshPeriod(period) {
+                            callbacks.onWeatherScheduleChanged()
+                        }
+                    },
+                    onSelectIconPack = editorViewModel::setWeatherIconPack
                 )
             }
 
@@ -161,10 +221,17 @@ fun AnotherWidgetNavHost(
                     onToggleShowEventsAsGlance = editorViewModel::setShowEventsAsGlanceProvider,
                     onToggleNextAlarm = editorViewModel::setShowNextAlarm,
                     onToggleBattery = editorViewModel::setShowBatteryCharging,
-                    onToggleGreetings = editorViewModel::setShowGreetings,
+                    onToggleGreetings = { enabled ->
+                        editorViewModel.setShowGreetings(enabled) {
+                            callbacks.onGreetingsTogglePersisted()
+                        }
+                    },
                     onToggleNotifications = editorViewModel::setShowNotifications,
                     onToggleMusic = editorViewModel::setShowMusic,
-                    onUpdateCustomNotes = editorViewModel::setCustomNotes
+                    onUpdateCustomNotes = editorViewModel::setCustomNotes,
+                    onOpenMusicFilter = callbacks::openMusicFilter,
+                    onOpenNotificationsFilter = callbacks::openNotificationsFilter,
+                    onOpenMediaFormat = callbacks::openMediaFormat
                 )
             }
 
@@ -173,12 +240,14 @@ fun AnotherWidgetNavHost(
                     settings = settings,
                     onBack = { navController.popBackStack() },
                     onSelectAlign = editorViewModel::setWidgetAlign,
+                    onToggleDividers = editorViewModel::setShowDividers,
                     onMainSizeChange = editorViewModel::setTextMainSize,
                     onSecondSizeChange = editorViewModel::setTextSecondSize,
                     onSelectFont = editorViewModel::setCustomFont,
+                    onOpenCustomFontPicker = callbacks::openCustomFontPicker,
+                    onSelectShadow = editorViewModel::setTextShadow,
                     onSaveDateFormat = editorViewModel::setDateFormat,
-                    onToggleDateCapitalize = editorViewModel::setDateCapitalize,
-                    onToggleDateUppercase = editorViewModel::setDateUppercase,
+                    onSelectDateCasing = editorViewModel::setDateCasing,
                     validateDatePattern = { pattern -> editorViewModel.validateDatePattern(pattern) }
                 )
             }
@@ -198,13 +267,16 @@ fun AnotherWidgetNavHost(
                     settings = settings,
                     onBack = { navController.popBackStack() },
                     onSelectDarkTheme = { mode ->
-                        editorViewModel.setDarkThemePreference(mode)
-                        callbacks.onThemeModeChanged(mode)
+                        editorViewModel.setDarkThemePreference(mode) {
+                            callbacks.onThemeModeChanged(mode)
+                        }
                     },
                     onToggleShowPreview = editorViewModel::setShowPreview,
+                    onToggleShowWallpaper = editorViewModel::setShowWallpaper,
                     onRefreshNow = callbacks::onRefreshNow,
                     onOpenBackupRestore = callbacks::openBackupRestore,
                     onToggleDebugMode = editorViewModel::setDebugMode,
+                    onClearDiagnosticLogs = callbacks::onClearDiagnosticLogs,
                     onOpenFeedback = { callbacks.openUrl("https://github.com/tommasoberlose/another-widget/issues") },
                     onOpenPrivacyPolicy = { callbacks.openUrl("https://github.com/tommasoberlose/another-widget/blob/master/privacy-policy.md") }
                 )

@@ -21,14 +21,19 @@ import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.ActiveNotificationsHelper
 import com.tommasoberlose.anotherwidget.helpers.CalendarHelper
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
+import com.tommasoberlose.anotherwidget.helpers.GreetingsHelper
 import com.tommasoberlose.anotherwidget.helpers.MediaPlayerHelper
 import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
 import com.tommasoberlose.anotherwidget.network.WeatherNetworkApi
 import com.tommasoberlose.anotherwidget.receivers.LocationChangeReceiver
 import com.tommasoberlose.anotherwidget.receivers.WeatherReceiver
 import com.tommasoberlose.anotherwidget.ui.activities.settings.BackupRestoreActivity
+import com.tommasoberlose.anotherwidget.ui.activities.tabs.AppNotificationsFilterActivity
 import com.tommasoberlose.anotherwidget.ui.activities.tabs.ChooseApplicationActivity
+import com.tommasoberlose.anotherwidget.ui.activities.tabs.CustomFontActivity
 import com.tommasoberlose.anotherwidget.ui.activities.tabs.CustomLocationActivity
+import com.tommasoberlose.anotherwidget.ui.activities.tabs.MediaInfoFormatActivity
+import com.tommasoberlose.anotherwidget.ui.activities.tabs.MusicPlayersFilterActivity
 import com.tommasoberlose.anotherwidget.ui.activities.tabs.TimeZoneSelectorActivity
 import com.tommasoberlose.anotherwidget.ui.compose.navigation.AnotherWidgetNavHost
 import com.tommasoberlose.anotherwidget.ui.compose.navigation.MainHostCallbacks
@@ -57,11 +62,8 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            editorViewModel.setShowEvents(true)
-            CalendarHelper.updateEventList(this)
-        } else {
-            editorViewModel.setShowEvents(false)
+        editorViewModel.setShowEvents(granted) {
+            reconcileCalendarSchedule(granted)
         }
     }
 
@@ -69,6 +71,7 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
+            LocationChangeReceiver.setUpdates(this)
             WeatherHelper.requestLocationChangeCheck(this, trigger = "permission_granted")
         }
     }
@@ -102,6 +105,17 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         }
     }
 
+    private val locationPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        editorViewModel.refreshSnapshot()
+        if (result.resultCode == Activity.RESULT_OK) {
+            WeatherReceiver.setUpdates(this)
+            LocationChangeReceiver.setUpdates(this)
+            triggerImmediateWeatherRefresh("location_changed")
+        }
+    }
+
     private val subActivityLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -128,7 +142,18 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         )[GlanceOrderViewModel::class.java]
         sessionViewModel = ViewModelProvider(this)[WidgetConfigSessionViewModel::class.java]
 
-        handleLaunchIntent(intent)
+        // B02: Only initialize configure session from launch intent on cold create (preserve SavedStateHandle across rotation).
+        if (savedInstanceState == null) {
+            handleLaunchIntent(intent)
+        } else if (sessionViewModel.state.value.isConfigureMode) {
+            setResult(
+                Activity.RESULT_CANCELED,
+                Intent().putExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    sessionViewModel.state.value.appWidgetId
+                )
+            )
+        }
         observeConfigureOutcome()
 
         val callbacks = object : MainHostCallbacks {
@@ -151,7 +176,23 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             }
 
             override fun openLocationPicker() {
-                subActivityLauncher.launch(Intent(this@MainActivity, CustomLocationActivity::class.java))
+                locationPickerLauncher.launch(Intent(this@MainActivity, CustomLocationActivity::class.java))
+            }
+
+            override fun openCustomFontPicker() {
+                subActivityLauncher.launch(Intent(this@MainActivity, CustomFontActivity::class.java))
+            }
+
+            override fun openMusicFilter() {
+                subActivityLauncher.launch(Intent(this@MainActivity, MusicPlayersFilterActivity::class.java))
+            }
+
+            override fun openNotificationsFilter() {
+                subActivityLauncher.launch(Intent(this@MainActivity, AppNotificationsFilterActivity::class.java))
+            }
+
+            override fun openMediaFormat() {
+                subActivityLauncher.launch(Intent(this@MainActivity, MediaInfoFormatActivity::class.java))
             }
 
             override fun openBackupRestore() {
@@ -181,32 +222,54 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
                 }
             }
 
+            override fun onClearDiagnosticLogs() {
+                DebugLogger.clear(this@MainActivity)
+            }
+
             override fun onThemeModeChanged(mode: Int) {
                 AppCompatDelegate.setDefaultNightMode(mode)
             }
 
+            override fun onCalendarTogglePersisted(enabled: Boolean) {
+                reconcileCalendarSchedule(enabled)
+            }
+
+            override fun onWeatherScheduleChanged() {
+                WeatherReceiver.setUpdates(this@MainActivity)
+                LocationChangeReceiver.setUpdates(this@MainActivity)
+            }
+
+            override fun onGreetingsTogglePersisted() {
+                GreetingsHelper.toggleGreetings(this@MainActivity)
+            }
+
             override fun onWeatherCredentialsSaved() {
-                WeatherHelper.requestLocationChangeCheck(this@MainActivity, trigger = "credentials_saved")
+                WeatherReceiver.setUpdates(this@MainActivity)
+                triggerImmediateWeatherRefresh("credentials_saved")
             }
 
             override fun onManualLocationCleared() {
                 LocationChangeReceiver.setUpdates(this@MainActivity)
                 WeatherReceiver.setUpdates(this@MainActivity)
-                WeatherHelper.requestLocationChangeCheck(this@MainActivity, trigger = "manual_cleared")
+                triggerImmediateWeatherRefresh("manual_cleared")
             }
 
             override suspend fun verifyQWeatherCredentials(
                 host: String,
-                apiKey: String,
+                apiKey: String?,
                 androidRestriction: Boolean
             ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
-                val res = WeatherNetworkApi(this@MainActivity).verifyCredentials(host, apiKey, androidRestriction)
+                val effectiveKey = apiKey ?: Preferences.weatherProviderApiQWeather
+                val res = WeatherNetworkApi(this@MainActivity).verifyCredentials(host, effectiveKey, androidRestriction)
                 res.success to res.message
             }
 
             override suspend fun renderWidgetForConfirm(appWidgetId: Int): Boolean {
-                triggerWidgetAddedUpdate()
-                return true
+                val rendered = MainWidget.renderWidgetNow(this@MainActivity, appWidgetId)
+                if (rendered) {
+                    triggerWidgetAddedUpdate()
+                }
+                return rendered
             }
         }
 
@@ -225,6 +288,25 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         MainWidget.updateWidget(this, "widget_added")
     }
 
+    private fun reconcileCalendarSchedule(enabled: Boolean) {
+        if (enabled && checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
+            CalendarHelper.setEventUpdatesAndroidN(this)
+            CalendarHelper.updateEventList(this)
+        } else {
+            CalendarHelper.removeEventUpdatesAndroidN(this)
+        }
+    }
+
+    private fun triggerImmediateWeatherRefresh(trigger: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                WeatherHelper.requestLocationChangeCheck(this@MainActivity, trigger = trigger)
+            } catch (ex: Exception) {
+                DebugLogger.w("MainActivity", "weather refresh error: ${ex.javaClass.simpleName}")
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -232,23 +314,34 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
     }
 
     private fun handleLaunchIntent(intent: Intent) {
+        val isConfigureAction = intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
         val appWidgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-        val isWide = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0) {
+        val providerClass = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0) {
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider?.className
+        } else {
+            null
+        }
+        val belongsToOurWidget = providerClass == MainWidget::class.java.name ||
+            providerClass == WideWidget::class.java.name
+
+        if (isConfigureAction && appWidgetId > 0 && belongsToOurWidget) {
             setResult(
                 Activity.RESULT_CANCELED,
                 Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             )
-            AppWidgetManager.getInstance(this)
-                .getAppWidgetInfo(appWidgetId)
-                ?.provider
-                ?.className == WideWidget::class.java.name
+            sessionViewModel.onLaunchIntent(
+                appWidgetId = appWidgetId,
+                isWideWidget = providerClass == WideWidget::class.java.name
+            )
         } else {
-            false
+            sessionViewModel.onLaunchIntent(
+                appWidgetId = WidgetConfigSessionViewModel.INVALID_WIDGET_ID,
+                isWideWidget = false
+            )
         }
-        sessionViewModel.onLaunchIntent(appWidgetId = appWidgetId, isWideWidget = isWide)
     }
 
     private fun observeConfigureOutcome() {
@@ -276,9 +369,9 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
         editorViewModel.refreshSnapshot()
 
         if (Preferences.showEvents && !checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
-            Preferences.showEvents = false
-            CalendarHelper.removeEventUpdatesAndroidN(this)
-            editorViewModel.refreshSnapshot()
+            editorViewModel.setShowEvents(false) {
+                CalendarHelper.removeEventUpdatesAndroidN(this)
+            }
         }
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,17 +49,27 @@ fun AppearanceScreen(
     settings: SettingsSnapshot,
     onBack: () -> Unit,
     onSelectAlign: (Int) -> Unit,
+    onToggleDividers: (Boolean) -> Unit,
     onMainSizeChange: (Float) -> Unit,
     onSecondSizeChange: (Float) -> Unit,
     onSelectFont: (Int) -> Unit,
+    onOpenCustomFontPicker: () -> Unit,
+    onSelectShadow: (level: Int, isDark: Boolean) -> Unit,
     onSaveDateFormat: (String) -> Unit,
-    onToggleDateCapitalize: (Boolean) -> Unit,
-    onToggleDateUppercase: (Boolean) -> Unit,
+    onSelectDateCasing: (capitalize: Boolean, uppercase: Boolean) -> Unit,
     validateDatePattern: (String) -> DateFormatRules.ValidationResult
 ) {
-    var datePatternDraft by remember(settings.dateFormat) { mutableStateOf(settings.dateFormat) }
+    var datePatternDraft by rememberSaveable(settings.dateFormat) { mutableStateOf(settings.dateFormat) }
+    var editingDarkShadow by rememberSaveable { mutableStateOf(false) }
+
     val dateValidation = remember(datePatternDraft, settings.isDateCapitalize, settings.isDateUppercase) {
         if (datePatternDraft.isBlank()) null else validateDatePattern(datePatternDraft)
+    }
+
+    val currentCasingMode = when {
+        settings.isDateUppercase -> 2
+        settings.isDateCapitalize -> 1
+        else -> 0
     }
 
     Scaffold(
@@ -74,6 +87,7 @@ fun AppearanceScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding(),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
@@ -90,20 +104,40 @@ fun AppearanceScreen(
                         selected = settings.widgetAlign,
                         onSelect = onSelectAlign
                     )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show section dividers",
+                        checked = settings.showDividers,
+                        onCheckedChange = onToggleDividers
+                    )
                 }
             }
 
             item {
-                SettingsGroupCard(title = "Typography") {
+                SettingsGroupCard(title = "Typography & shadows") {
                     SegmentedChoiceRow(
                         title = "Font family",
-                        options = listOf(
-                            0 to "System",
-                            Constants.CUSTOM_FONT_GOOGLE_SANS to "Google Sans",
-                            Constants.CUSTOM_FONT_DOWNLOADED to "Custom"
-                        ),
-                        selected = settings.customFont.coerceIn(0, Constants.CUSTOM_FONT_DOWNLOADED),
+                        options = buildList {
+                            add(0 to "System")
+                            add(Constants.CUSTOM_FONT_GOOGLE_SANS to "Google Sans")
+                            if (settings.customFontFile.isNotBlank()) {
+                                add(Constants.CUSTOM_FONT_DOWNLOADED to "Custom")
+                            }
+                        },
+                        selected = settings.customFont.let {
+                            if (it == Constants.CUSTOM_FONT_DOWNLOADED && settings.customFontFile.isBlank()) {
+                                Constants.CUSTOM_FONT_GOOGLE_SANS
+                            } else {
+                                it.coerceIn(0, Constants.CUSTOM_FONT_DOWNLOADED)
+                            }
+                        },
                         onSelect = onSelectFont
+                    )
+                    SettingsGroupDivider()
+                    SettingNavRow(
+                        title = "Browse custom fonts",
+                        subtitle = settings.customFontName.ifBlank { "Pick Google Sans variant or downloadable font" },
+                        onClick = onOpenCustomFontPicker
                     )
                     SettingsGroupDivider()
                     SizeStepperRow(
@@ -121,6 +155,20 @@ fun AppearanceScreen(
                         maxValue = 200f,
                         onValueChange = onSecondSizeChange
                     )
+                    SettingsGroupDivider()
+                    SegmentedChoiceRow(
+                        title = "Shadow target theme",
+                        options = listOf(false to "Light", true to "Dark"),
+                        selected = editingDarkShadow,
+                        onSelect = { editingDarkShadow = it }
+                    )
+                    SettingsGroupDivider()
+                    SegmentedChoiceRow(
+                        title = if (editingDarkShadow) "Dark text shadow" else "Light text shadow",
+                        options = listOf(0 to "Off", 1 to "Normal", 2 to "Strong"),
+                        selected = if (editingDarkShadow) settings.textShadowDark else settings.textShadow,
+                        onSelect = { level -> onSelectShadow(level, editingDarkShadow) }
+                    )
                 }
             }
 
@@ -134,8 +182,8 @@ fun AppearanceScreen(
                     ) {
                         OutlinedTextField(
                             value = datePatternDraft,
-                            onValueChange = { datePatternDraft = it },
-                            label = { Text("Custom SimpleDateFormat pattern (blank = default)") },
+                            onValueChange = { datePatternDraft = it.take(128) },
+                            label = { Text("Custom SimpleDateFormat pattern (max 128 chars)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -171,16 +219,17 @@ fun AppearanceScreen(
                         }
                     }
                     SettingsGroupDivider()
-                    SettingSwitchRow(
-                        title = "Capitalize words",
-                        checked = settings.isDateCapitalize,
-                        onCheckedChange = onToggleDateCapitalize
-                    )
-                    SettingsGroupDivider()
-                    SettingSwitchRow(
-                        title = "Uppercase date",
-                        checked = settings.isDateUppercase,
-                        onCheckedChange = onToggleDateUppercase
+                    SegmentedChoiceRow(
+                        title = "Date capitalization",
+                        options = listOf(0 to "Normal", 1 to "Capitalize", 2 to "Uppercase"),
+                        selected = currentCasingMode,
+                        onSelect = { mode ->
+                            when (mode) {
+                                2 -> onSelectDateCasing(false, true)
+                                1 -> onSelectDateCasing(true, false)
+                                else -> onSelectDateCasing(false, false)
+                            }
+                        }
                     )
                 }
             }
@@ -211,7 +260,8 @@ fun TapActionsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
@@ -253,12 +303,35 @@ fun AppSettingsScreen(
     onBack: () -> Unit,
     onSelectDarkTheme: (Int) -> Unit,
     onToggleShowPreview: (Boolean) -> Unit,
+    onToggleShowWallpaper: (Boolean) -> Unit,
     onRefreshNow: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     onToggleDebugMode: (Boolean) -> Unit,
+    onClearDiagnosticLogs: () -> Unit,
     onOpenFeedback: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit
 ) {
+    var showClearLogsDialog by remember { mutableStateOf(false) }
+
+    if (showClearLogsDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearLogsDialog = false },
+            title = { Text("Clear diagnostic logs?") },
+            text = { Text("This permanently removes all locally stored debug log files.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearLogsDialog = false
+                        onClearDiagnosticLogs()
+                    }
+                ) { Text("Clear") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearLogsDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -273,7 +346,8 @@ fun AppSettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
@@ -294,6 +368,12 @@ fun AppSettingsScreen(
                         title = "Show live preview",
                         checked = settings.showPreview,
                         onCheckedChange = onToggleShowPreview
+                    )
+                    SettingsGroupDivider()
+                    SettingSwitchRow(
+                        title = "Show wallpaper in preview",
+                        checked = settings.showWallpaper,
+                        onCheckedChange = onToggleShowWallpaper
                     )
                 }
             }
@@ -321,6 +401,12 @@ fun AppSettingsScreen(
                         subtitle = "Opt-in local diagnostic logging",
                         checked = settings.debugMode,
                         onCheckedChange = onToggleDebugMode
+                    )
+                    SettingsGroupDivider()
+                    SettingNavRow(
+                        title = "Clear diagnostic logs",
+                        subtitle = "Delete local debug log files",
+                        onClick = { showClearLogsDialog = true }
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
