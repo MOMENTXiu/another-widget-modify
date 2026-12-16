@@ -9,6 +9,7 @@ import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
+import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 import com.tommasoberlose.anotherwidget.network.repository.TimeZonesRepository
 import com.tommasoberlose.anotherwidget.ui.fragments.MainFragment
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
@@ -26,14 +27,12 @@ class TimeZonesApi(val context: Context) {
         when (val response = repository.getTimeZone(lat, long)) {
             is NetworkResponse.Success -> {
                 try {
-                    Log.d("ciao", response.body.toString())
-                    id = response.body["timezoneId"] as String
-
-                } catch(ex: Exception) {
-                    ex.printStackTrace()
+                    id = response.body["timezoneId"] as? String
+                } catch (ex: Exception) {
+                    DebugLogger.w("TimeZonesApi", "Failed to parse timezoneId: ${ex.javaClass.simpleName}")
                 }
             }
-            else -> Unit
+            else -> DebugLogger.d("TimeZonesApi", "Timezone request did not succeed")
         }
 
         return id

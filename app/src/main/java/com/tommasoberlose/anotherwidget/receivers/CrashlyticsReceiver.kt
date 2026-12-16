@@ -1,14 +1,13 @@
 package com.tommasoberlose.anotherwidget.receivers
 
 import android.content.Context
-import android.util.Log
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
 
 object CrashlyticsReceiver {
-    private const val TAG = "AnotherWidget"
+    private const val TAG = "WidgetError"
 
     fun sendCrash(@Suppress("UNUSED_PARAMETER") context: Context, exception: Exception) {
-        Log.e(TAG, "Widget error: ${exception.message}", exception)
-        DebugLogger.w(TAG, "Widget error: ${exception.javaClass.simpleName}: ${exception.message}")
+        // Route sanitized diagnostics exclusively through opt-in DebugLogger (off unless Debug Mode is enabled).
+        DebugLogger.w(TAG, "Widget error: ${exception.javaClass.simpleName}")
     }
 }

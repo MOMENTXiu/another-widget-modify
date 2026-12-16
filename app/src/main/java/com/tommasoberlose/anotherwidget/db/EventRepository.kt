@@ -17,7 +17,7 @@ class EventRepository(val context: Context) {
     }
 
     fun clearEvents() {
-        dao.deleteAll()
+        dao.clearAllSynced()
     }
 
     fun resetNextEventData() {
@@ -33,26 +33,32 @@ class EventRepository(val context: Context) {
     }
 
     fun saveNextEventData(event: Event) {
+        val current = dao.getSyncState()
+        dao.upsertSyncState(
+            (current ?: EventSyncStateEntity()).copy(
+                selectedInstanceId = event.id,
+                selectedStartDate = event.startDate,
+                selectedEventId = event.eventID
+            )
+        )
         Preferences.nextEventId = event.eventID
     }
 
     fun getNextEvent(): Event? {
-        val nextEvent = getEventByEventId(Preferences.nextEventId)
-        val now = Calendar.getInstance().timeInMillis
-        val limit = computeLimitMillis(now)
-        return if (nextEvent != null && nextEvent.endDate > now && nextEvent.startDate < limit) {
-            nextEvent
-        } else {
-            val events = getEvents()
-            if (events.isNotEmpty()) {
-                val newNextEvent = events.first()
-                Preferences.nextEventId = newNextEvent.eventID
-                newNextEvent
-            } else {
-                resetNextEventData()
-                null
-            }
-        }
+        val state = dao.getSyncState()
+        val hasSynced = state?.hasSynced ?: false
+        val cursor = state.toCursor()
+        val filteredEvents = getEvents()
+
+        val result = EventSelectionEngine.resolveNextEvent(
+            filteredEvents = filteredEvents,
+            hasSynced = hasSynced,
+            cursor = cursor,
+            legacyNextEventId = Preferences.nextEventId
+        )
+
+        applySelectionResult(result, hasSynced)
+        return result.event
     }
 
     fun getEventByEventId(id: Long): Event? {
@@ -60,33 +66,29 @@ class EventRepository(val context: Context) {
     }
 
     fun goToNextEvent() {
-        val eventList = getEvents()
-        if (eventList.isNotEmpty()) {
-            val index = eventList.indexOfFirst { it.eventID == Preferences.nextEventId }
-            if (index > -1 && index < eventList.size - 1) {
-                Preferences.nextEventId = eventList[index + 1].eventID
-            } else {
-                Preferences.nextEventId = eventList.first().eventID
-            }
-        } else {
-            resetNextEventData()
-        }
+        val state = dao.getSyncState()
+        val hasSynced = state?.hasSynced ?: false
+        val result = EventSelectionEngine.stepNext(
+            filteredEvents = getEvents(),
+            hasSynced = hasSynced,
+            cursor = state.toCursor(),
+            legacyNextEventId = Preferences.nextEventId
+        )
+        applySelectionResult(result, hasSynced)
         UpdatesReceiver.setUpdates(context)
         MainWidget.updateWidget(context, "calendar_update")
     }
 
     fun goToPreviousEvent() {
-        val eventList = getEvents()
-        if (eventList.isNotEmpty()) {
-            val index = eventList.indexOfFirst { it.eventID == Preferences.nextEventId }
-            if (index > 0) {
-                Preferences.nextEventId = eventList[index - 1].eventID
-            } else {
-                Preferences.nextEventId = eventList.last().eventID
-            }
-        } else {
-            resetNextEventData()
-        }
+        val state = dao.getSyncState()
+        val hasSynced = state?.hasSynced ?: false
+        val result = EventSelectionEngine.stepPrevious(
+            filteredEvents = getEvents(),
+            hasSynced = hasSynced,
+            cursor = state.toCursor(),
+            legacyNextEventId = Preferences.nextEventId
+        )
+        applySelectionResult(result, hasSynced)
         UpdatesReceiver.setUpdates(context)
         MainWidget.updateWidget(context, "calendar_update")
     }
@@ -104,6 +106,38 @@ class EventRepository(val context: Context) {
         return dao.getEventsWithinLimit(now, limit)
             .map(EventEntity::toModel)
             .applyFilters()
+    }
+
+    private fun applySelectionResult(result: EventSelectionEngine.SelectionResult, hasSynced: Boolean) {
+        if (result.shouldResetLegacyPrefs) {
+            resetNextEventData()
+        }
+        val updatedCursor = result.updatedCursor
+        if (updatedCursor != null) {
+            dao.upsertSyncState(
+                EventSyncStateEntity(
+                    hasSynced = hasSynced,
+                    selectedInstanceId = updatedCursor.instanceId,
+                    selectedStartDate = updatedCursor.startDate,
+                    selectedEventId = updatedCursor.eventId
+                )
+            )
+            if (result.event != null && Preferences.nextEventId != result.event.eventID) {
+                Preferences.nextEventId = result.event.eventID
+            }
+        }
+    }
+
+    private fun EventSyncStateEntity?.toCursor(): EventSelectionEngine.Cursor {
+        return if (this == null) {
+            EventSelectionEngine.Cursor()
+        } else {
+            EventSelectionEngine.Cursor(
+                instanceId = selectedInstanceId,
+                startDate = selectedStartDate,
+                eventId = selectedEventId
+            )
+        }
     }
 
     private fun computeLimitMillis(now: Long): Long {

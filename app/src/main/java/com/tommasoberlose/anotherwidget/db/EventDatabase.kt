@@ -6,9 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [EventEntity::class],
+    entities = [EventEntity::class, EventSyncStateEntity::class],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class EventDatabase : RoomDatabase() {
     abstract fun eventDao(): EventDao

@@ -61,8 +61,7 @@ object BitmapHelper {
             }
             btm
         } catch (ex: Exception) {
-            Log.e("BitmapHelper", "Failed to render bitmap from view", ex)
-            DebugLogger.w("BitmapHelper", "Failed to render bitmap from view: ${ex.message}")
+            DebugLogger.w("BitmapHelper", "Failed to render bitmap from view: ${ex.javaClass.simpleName}")
             Bitmap.createBitmap(5, 5, Bitmap.Config.ALPHA_8)
         }
     }
