@@ -374,4 +374,230 @@
     <string name="debug_export_failed">无法写入调试日志文件。</string>
     <string name="debug_clear_success">调试日志已清除。</string>
     <string name="debug_no_logs">还没有调试日志。</string>
+
+    <!-- Compose M3 Expressive UI (简体中文) -->
+    <string name="compose_nav_back">返回</string>
+    <string name="compose_nav_settings">设置</string>
+    <string name="compose_action_save">保存</string>
+    <string name="compose_action_saving">保存中…</string>
+    <string name="compose_action_cancel">取消</string>
+    <string name="compose_action_dismiss">知道了</string>
+    <string name="compose_action_allow">允许</string>
+    <string name="compose_action_clear">清除</string>
+    <string name="compose_action_decrease">减小%1$s</string>
+    <string name="compose_action_increase">增大%1$s</string>
+    <string name="compose_action_move_up">上移</string>
+    <string name="compose_action_move_down">下移</string>
+    <string name="compose_unit_sp">sp</string>
+
+    <string name="compose_preview_badge">%1$s · 更改将应用到所有尺寸</string>
+    <string name="compose_preview_content_desc">微件实时预览</string>
+    <string name="compose_preview_calendar_active">日历已开启</string>
+    <string name="compose_preview_weather_pending">等待获取天气</string>
+    <string name="compose_preview_weather_awaiting">%1$s（等待获取天气）</string>
+    <string name="compose_add_widget_cta">添加 %1$s 微件</string>
+    <string name="compose_render_failed_title">微件渲染失败</string>
+
+    <string name="compose_battery_tip_title">后台更新提示</string>
+    <string name="compose_battery_tip_message">请允许不受限制的电池使用，以确保定时微件刷新及时生效。</string>
+
+    <string name="compose_group_content">内容</string>
+    <string name="compose_group_appearance">外观</string>
+    <string name="compose_group_interactions_app">交互与应用</string>
+
+    <string name="compose_home_clock_title">时钟</string>
+    <string name="compose_home_clock_subtitle">%1$d sp · %2$s</string>
+    <string name="compose_home_system_time">系统时间</string>
+    <string name="compose_home_hidden">已隐藏</string>
+    <string name="compose_home_calendar_title">日历</string>
+    <string name="compose_home_calendar_second_row">显示在第二行</string>
+    <string name="compose_home_calendar_dedicated">专属日程行</string>
+    <string name="compose_home_weather_title">天气</string>
+    <string name="compose_home_weather_manual">手动位置 · %1$s</string>
+    <string name="compose_home_weather_auto">自动定位</string>
+    <string name="compose_home_second_row_title">第二行</string>
+    <string name="compose_home_second_row_subtitle">优先级排序与候选详情</string>
+    <string name="compose_home_appearance_title">布局、字体与日期</string>
+    <string name="compose_home_appearance_subtitle">对齐、字号（%1$d/%2$d sp）、阴影与日期格式</string>
+    <string name="compose_home_tap_actions_title">点击行为</string>
+    <string name="compose_home_tap_actions_subtitle">日历、天气与时钟点击目标</string>
+    <string name="compose_home_app_settings_title">应用设置</string>
+    <string name="compose_home_app_settings_subtitle">主题、立即刷新、备份与恢复、诊断日志</string>
+
+    <!-- 时钟页 -->
+    <string name="compose_clock_group_display">显示</string>
+    <string name="compose_clock_show">显示时钟</string>
+    <string name="compose_clock_show_ampm">显示上午/下午标识</string>
+    <string name="compose_clock_show_ampm_subtitle">在 12 小时制下显示</string>
+    <string name="compose_clock_size">时钟字号</string>
+    <string name="compose_clock_group_tz_tap">时区与点击目标</string>
+    <string name="compose_clock_second_tz">第二时区</string>
+    <string name="compose_clock_second_tz_off">仅使用系统时间</string>
+    <string name="compose_clock_tap_action">时钟点击行为</string>
+    <string name="compose_clock_tap_action_subtitle">选择点击时钟时打开的应用</string>
+
+    <!-- 日历页 -->
+    <string name="compose_calendar_perm_title">需要日历权限</string>
+    <string name="compose_calendar_perm_message">授予读取日历权限后，才能在微件上显示即将到来的日程。</string>
+    <string name="compose_calendar_group_events">日历日程</string>
+    <string name="compose_calendar_show">显示日历日程</string>
+    <string name="compose_calendar_look_ahead">提前显示范围</string>
+    <string name="compose_calendar_window_30m">30 分钟</string>
+    <string name="compose_calendar_window_1h">1 小时</string>
+    <string name="compose_calendar_window_3h">3 小时</string>
+    <string name="compose_calendar_window_6h">6 小时</string>
+    <string name="compose_calendar_window_12h">12 小时</string>
+    <string name="compose_calendar_window_1d">1 天</string>
+    <string name="compose_calendar_window_3d">3 天</string>
+    <string name="compose_calendar_window_7d">7 天</string>
+    <string name="compose_calendar_second_row_placement">第二行显示方式</string>
+    <string name="compose_calendar_second_row_in_priority">日程参与第二行候选排序</string>
+    <string name="compose_calendar_second_row_dedicated">日程使用专属事件行</string>
+    <string name="compose_calendar_group_filters">筛选与显示</string>
+    <string name="compose_calendar_all_day">显示全天日程</string>
+    <string name="compose_calendar_declined">显示已拒绝的日程</string>
+    <string name="compose_calendar_invited">显示未回复的邀请</string>
+    <string name="compose_calendar_accepted">显示已接受的日程</string>
+    <string name="compose_calendar_only_busy">仅显示忙碌日程</string>
+    <string name="compose_calendar_diff_time">显示倒计时</string>
+    <string name="compose_calendar_multiline">允许日程标题多行显示</string>
+    <string name="compose_calendar_paging_arrows">显示日程翻页箭头</string>
+    <string name="compose_calendar_group_tap">日程点击行为</string>
+    <string name="compose_calendar_open_details">点击时打开日程详情</string>
+    <string name="compose_calendar_open_details_subtitle">日程点击行为的唯一配置入口（关闭则打开日历当天）</string>
+
+    <!-- 天气页 -->
+    <string name="compose_weather_provider_error_title">天气服务错误</string>
+    <string name="compose_weather_location_error_title">定位错误</string>
+    <string name="compose_weather_perm_title">需要位置权限</string>
+    <string name="compose_weather_perm_message">授予位置权限以使用自动天气，或手动选择城市。</string>
+    <string name="compose_weather_pick_city">选择城市</string>
+    <string name="compose_weather_group_location">天气与位置</string>
+    <string name="compose_weather_show">显示天气</string>
+    <string name="compose_weather_location">位置</string>
+    <string name="compose_weather_use_auto">切换为自动定位</string>
+    <string name="compose_weather_use_auto_subtitle">清除手动城市并恢复 GPS/网络定位</string>
+    <string name="compose_weather_switch_auto_title">切换为自动定位？</string>
+    <string name="compose_weather_switch_auto_message">这将清除已选手动城市（%1$s）并恢复设备自动定位检查。</string>
+    <string name="compose_weather_switch_auto_confirm">切换为自动</string>
+    <string name="compose_weather_group_qweather">和风天气凭据</string>
+    <string name="compose_weather_key_will_clear">保存时将清除已存储的 API Key</string>
+    <string name="compose_weather_key_configured">已配置 API Key（留空则保持不变）</string>
+    <string name="compose_weather_key_not_set">尚未设置 API Key</string>
+    <string name="compose_weather_clear_key">清除 Key</string>
+    <string name="compose_weather_host_label">API 主机地址</string>
+    <string name="compose_weather_key_label">新 API Key（保存前仅驻留内存）</string>
+    <string name="compose_weather_android_restriction">Android 应用限制</string>
+    <string name="compose_weather_android_restriction_subtitle">请求时附带包名与签名证书头</string>
+    <string name="compose_weather_tested_input">本次输入测试结果</string>
+    <string name="compose_weather_test_connection">测试连接</string>
+    <string name="compose_weather_testing">测试中…</string>
+    <string name="compose_weather_group_units">单位、刷新与图标</string>
+    <string name="compose_weather_temp_unit">温度单位</string>
+    <string name="compose_weather_refresh_interval">检查间隔（预报缓存可复用 3 小时）</string>
+    <string name="compose_weather_interval_24h">24 小时</string>
+    <string name="compose_weather_icon_pack">天气图标样式</string>
+    <string name="compose_weather_pack_default">默认</string>
+    <string name="compose_weather_pack_minimal">极简</string>
+    <string name="compose_weather_pack_cool">炫彩</string>
+    <string name="compose_weather_pack_google_news">Google 新闻</string>
+
+    <!-- 第二行页 -->
+    <string name="compose_glance_priority_title">优先级顺序</string>
+    <string name="compose_glance_priority_message">当存在专属日程时优先显示日程（除非已将日程移入第二行）。系统将从上到下显示第一条可用内容。</string>
+    <string name="compose_glance_group_toggles">候选项开关</string>
+    <string name="compose_glance_events_in_second_row">在第二行中显示日历日程</string>
+    <string name="compose_glance_playing_media">正在播放的媒体</string>
+    <string name="compose_glance_notifications">通知提醒</string>
+    <string name="compose_glance_next_alarm">下一个闹钟</string>
+    <string name="compose_glance_battery">电量与充电状态</string>
+    <string name="compose_glance_greetings">问候语</string>
+    <string name="compose_glance_steps">每日步数</string>
+    <string name="compose_glance_custom_notes">自定义备注</string>
+    <string name="compose_glance_media_format">媒体信息格式</string>
+    <string name="compose_glance_media_format_subtitle">自定义标题、歌手与专辑显示模板</string>
+    <string name="compose_glance_note_label">自定义备注内容</string>
+    <string name="compose_glance_save_note">保存备注</string>
+
+    <!-- 外观页 -->
+    <string name="compose_appearance_title">外观</string>
+    <string name="compose_appearance_group_layout">布局</string>
+    <string name="compose_appearance_alignment">微件对齐方式</string>
+    <string name="compose_appearance_align_left">左对齐</string>
+    <string name="compose_appearance_align_center">居中</string>
+    <string name="compose_appearance_align_right">右对齐</string>
+    <string name="compose_appearance_dividers">显示分隔线</string>
+    <string name="compose_appearance_group_typography">字体与阴影</string>
+    <string name="compose_appearance_font_family">字体族</string>
+    <string name="compose_appearance_font_system">系统默认</string>
+    <string name="compose_appearance_font_google_sans">Google Sans</string>
+    <string name="compose_appearance_font_custom">自定义</string>
+    <string name="compose_appearance_browse_fonts">浏览自定义字体</string>
+    <string name="compose_appearance_browse_fonts_subtitle">选择 Google Sans 字重或可下载字体</string>
+    <string name="compose_appearance_main_size">主行字号</string>
+    <string name="compose_appearance_second_size">副行字号</string>
+    <string name="compose_appearance_shadow_theme">阴影编辑模式</string>
+    <string name="compose_appearance_theme_light">浅色</string>
+    <string name="compose_appearance_theme_dark">深色</string>
+    <string name="compose_appearance_shadow_light">浅色文字阴影</string>
+    <string name="compose_appearance_shadow_dark">深色文字阴影</string>
+    <string name="compose_appearance_shadow_off">关闭</string>
+    <string name="compose_appearance_shadow_normal">标准</string>
+    <string name="compose_appearance_shadow_strong">强</string>
+    <string name="compose_appearance_group_date">日期格式</string>
+    <string name="compose_appearance_date_pattern_label">自定义 SimpleDateFormat 模板（最多 128 字符）</string>
+    <string name="compose_appearance_date_preview">预览：%1$s</string>
+    <string name="compose_appearance_date_invalid_title">日期格式无效</string>
+    <string name="compose_appearance_date_default_hint">当前使用本地化默认日期格式</string>
+    <string name="compose_appearance_save_date">保存日期格式</string>
+    <string name="compose_appearance_date_casing">日期大小写</string>
+    <string name="compose_appearance_casing_normal">原样</string>
+    <string name="compose_appearance_casing_capitalize">首字母大写</string>
+    <string name="compose_appearance_casing_uppercase">全大写</string>
+
+    <!-- 点击行为页 -->
+    <string name="compose_tap_group_targets">微件点击目标</string>
+    <string name="compose_tap_date_title">点击日期 / 日历</string>
+    <string name="compose_tap_date_subtitle">选择点击日期时打开的应用</string>
+    <string name="compose_tap_weather_title">点击天气</string>
+    <string name="compose_tap_weather_subtitle">选择点击天气时打开的应用</string>
+    <string name="compose_tap_clock_title">点击时钟</string>
+    <string name="compose_tap_event_title">日程点击行为</string>
+    <string name="compose_tap_event_subtitle">前往日历设置中管理</string>
+
+    <!-- 应用设置页 -->
+    <string name="compose_settings_group_preview_theme">预览与主题</string>
+    <string name="compose_settings_app_theme">应用主题</string>
+    <string name="compose_settings_theme_system">跟随系统</string>
+    <string name="compose_settings_show_preview">显示实时预览</string>
+    <string name="compose_settings_show_wallpaper">在预览中显示壁纸</string>
+    <string name="compose_settings_group_data">数据与维护</string>
+    <string name="compose_settings_refresh_now">立即刷新微件</string>
+    <string name="compose_settings_refresh_now_subtitle">重新同步天气、日历与媒体状态</string>
+    <string name="compose_settings_backup_restore">备份与恢复</string>
+    <string name="compose_settings_backup_restore_subtitle">导出或导入 JSON v1 配置文件</string>
+    <string name="compose_settings_group_diagnostics">诊断与链接</string>
+    <string name="compose_settings_debug_mode">调试模式</string>
+    <string name="compose_settings_debug_mode_subtitle">可选的本地诊断日志记录</string>
+    <string name="compose_settings_clear_logs">清除诊断日志</string>
+    <string name="compose_settings_clear_logs_subtitle">删除本地保存的调试日志文件</string>
+    <string name="compose_settings_clear_logs_title">清除诊断日志？</string>
+    <string name="compose_settings_clear_logs_message">此操作将永久删除本地保存的所有调试日志文件。</string>
+    <string name="compose_settings_feedback">反馈与问题</string>
+    <string name="compose_settings_feedback_subtitle">打开项目 Issue 跟踪页面</string>
+    <string name="compose_settings_privacy">隐私政策</string>
+    <string name="compose_settings_privacy_subtitle">查看隐私政策</string>
+
+    <!-- Runtime Permissions & Status -->
+    <string name="compose_render_failed_message">微件渲染失败，请重试。</string>
+    <string name="compose_action_grant_permission">授予权限</string>
+    <string name="compose_action_allow_location">允许定位</string>
+    <string name="compose_action_open_notification_access">前往通知使用权</string>
+    <string name="compose_perm_calendar_needed_short">需要日历权限</string>
+    <string name="compose_perm_location_needed_short">自动定位 · 需要定位权限</string>
+    <string name="compose_perm_notification_needed_short">需要通知使用权</string>
+    <string name="compose_glance_notification_perm_title">需要通知使用权</string>
+    <string name="compose_glance_notification_perm_message">请在系统设置中开启通知使用权，以便在微件上显示正在播放的媒体与通知内容。</string>
+    <string name="compose_glance_activity_perm_title">需要健身运动权限</string>
+    <string name="compose_glance_activity_perm_message">允许访问健身运动数据，以便在微件上显示每日步数。</string>
 </resources>

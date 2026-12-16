@@ -5,12 +5,16 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -37,6 +41,7 @@ import com.tommasoberlose.anotherwidget.ui.activities.tabs.MusicPlayersFilterAct
 import com.tommasoberlose.anotherwidget.ui.activities.tabs.TimeZoneSelectorActivity
 import com.tommasoberlose.anotherwidget.ui.compose.navigation.AnotherWidgetNavHost
 import com.tommasoberlose.anotherwidget.ui.compose.navigation.MainHostCallbacks
+import com.tommasoberlose.anotherwidget.ui.compose.navigation.PermissionStatus
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.EditorViewModel
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.GlanceOrderViewModel
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.WeatherConfigViewModel
@@ -47,6 +52,9 @@ import com.tommasoberlose.anotherwidget.utils.checkGrantedPermission
 import com.tommasoberlose.anotherwidget.utils.checkIfFitInstalled
 import com.tommasoberlose.anotherwidget.utils.openURI
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -58,22 +66,42 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
     private lateinit var sessionViewModel: WidgetConfigSessionViewModel
 
     private var pendingAppPickerCode: Int = -1
+    private var calendarPermissionRequestedOnce: Boolean = false
+    private var locationPermissionRequestedOnce: Boolean = false
+    private var activityPermissionRequestedOnce: Boolean = false
+    private val _permissionStatus = MutableStateFlow(PermissionStatus())
 
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        editorViewModel.setShowEvents(granted) {
-            reconcileCalendarSchedule(granted)
+        refreshPermissionStatus()
+        if (granted) {
+            editorViewModel.setShowEvents(true) {
+                reconcileCalendarSchedule(true)
+            }
+        } else {
+            editorViewModel.setShowEvents(false) {
+                reconcileCalendarSchedule(false)
+            }
         }
     }
 
     private val locationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        refreshPermissionStatus()
         if (granted) {
             LocationChangeReceiver.setUpdates(this)
             WeatherHelper.requestLocationChangeCheck(this, trigger = "permission_granted")
         }
+    }
+
+    private val activityPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        refreshPermissionStatus()
     }
 
     private val appPickerLauncher = registerForActivityResult(
@@ -155,21 +183,82 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             )
         }
         observeConfigureOutcome()
+        refreshPermissionStatus()
 
         val appCtx = applicationContext
         val callbacks = object : MainHostCallbacks {
-            override fun hasCalendarPermission(): Boolean =
-                checkGrantedPermission(Manifest.permission.READ_CALENDAR)
+            override val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus.asStateFlow()
 
-            override fun hasLocationPermission(): Boolean =
-                checkGrantedPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+            override fun refreshPermissions() {
+                refreshPermissionStatus()
+            }
 
             override fun requestCalendarPermission() {
+                if (checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
+                    refreshPermissionStatus()
+                    editorViewModel.setShowEvents(true) {
+                        reconcileCalendarSchedule(true)
+                    }
+                    return
+                }
+                if (calendarPermissionRequestedOnce &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(this@MainActivity, Manifest.permission.READ_CALENDAR)
+                ) {
+                    openAppDetailsSettings()
+                    return
+                }
+                calendarPermissionRequestedOnce = true
                 calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
             }
 
             override fun requestLocationPermission() {
-                locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                if (hasAnyLocationPermission()) {
+                    refreshPermissionStatus()
+                    LocationChangeReceiver.setUpdates(this@MainActivity)
+                    WeatherHelper.requestLocationChangeCheck(this@MainActivity, trigger = "permission_granted")
+                    return
+                }
+                val canShowRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                    this@MainActivity,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) || ActivityCompat.shouldShowRequestPermissionRationale(
+                    this@MainActivity,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+                if (locationPermissionRequestedOnce && !canShowRationale) {
+                    openAppDetailsSettings()
+                    return
+                }
+                locationPermissionRequestedOnce = true
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    )
+                )
+            }
+
+            override fun requestActivityRecognitionPermission() {
+                if (checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION)) {
+                    refreshPermissionStatus()
+                    return
+                }
+                if (activityPermissionRequestedOnce &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(this@MainActivity, Manifest.permission.ACTIVITY_RECOGNITION)
+                ) {
+                    openAppDetailsSettings()
+                    return
+                }
+                activityPermissionRequestedOnce = true
+                activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+
+            override fun openNotificationAccessSettings() {
+                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                runCatching { startActivity(intent) }
+                    .onFailure {
+                        runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                    }
             }
 
             override fun openTimeZonePicker() {
@@ -369,13 +458,47 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
     override fun onResume() {
         super.onResume()
         DebugLogger.d("MainActivity", "onResume")
+        val hadNotificationAccess = _permissionStatus.value.hasNotificationAccess
+        refreshPermissionStatus()
         editorViewModel.refreshSnapshot()
+
+        if (!hadNotificationAccess && _permissionStatus.value.hasNotificationAccess) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { MediaPlayerHelper.updatePlayingMediaInfo(this@MainActivity) }
+            }
+        }
 
         if (Preferences.showEvents && !checkGrantedPermission(Manifest.permission.READ_CALENDAR)) {
             editorViewModel.setShowEvents(false) {
                 CalendarHelper.removeEventUpdatesAndroidN(this)
             }
         }
+    }
+
+    private fun hasAnyLocationPermission(): Boolean =
+        checkGrantedPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ||
+            checkGrantedPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun hasNotificationListenerAccess(): Boolean =
+        runCatching {
+            NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        }.getOrDefault(false)
+
+    private fun refreshPermissionStatus() {
+        _permissionStatus.value = PermissionStatus(
+            hasCalendar = checkGrantedPermission(Manifest.permission.READ_CALENDAR),
+            hasLocation = hasAnyLocationPermission(),
+            hasNotificationAccess = hasNotificationListenerAccess(),
+            hasActivityRecognition = checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+        )
+    }
+
+    private fun openAppDetailsSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        runCatching { startActivity(intent) }
     }
 
     override fun onStart() {

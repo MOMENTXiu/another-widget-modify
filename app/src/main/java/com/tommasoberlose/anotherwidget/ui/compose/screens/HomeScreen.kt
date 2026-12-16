@@ -1,6 +1,5 @@
 package com.tommasoberlose.anotherwidget.ui.compose.screens
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,31 +16,36 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.tommasoberlose.anotherwidget.core.rules.DateFormatRules
+import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
+import com.tommasoberlose.anotherwidget.ui.compose.components.RealWidgetPreview
 import com.tommasoberlose.anotherwidget.ui.compose.components.SettingNavRow
 import com.tommasoberlose.anotherwidget.ui.compose.components.SettingSwitchRow
 import com.tommasoberlose.anotherwidget.ui.compose.components.SettingsGroupCard
@@ -49,22 +53,23 @@ import com.tommasoberlose.anotherwidget.ui.compose.components.SettingsGroupDivid
 import com.tommasoberlose.anotherwidget.ui.compose.components.StatusBanner
 import com.tommasoberlose.anotherwidget.ui.compose.components.StatusBannerSeverity
 import com.tommasoberlose.anotherwidget.ui.compose.components.WidgetPreviewCard
+import com.tommasoberlose.anotherwidget.ui.compose.navigation.PermissionStatus
 import com.tommasoberlose.anotherwidget.ui.compose.theme.AnotherWidgetTokens
 import com.tommasoberlose.anotherwidget.ui.compose.viewmodel.WidgetConfigSessionViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     settings: SettingsSnapshot,
     sessionState: WidgetConfigSessionViewModel.SessionState,
+    permissionStatus: PermissionStatus,
     onToggleClock: (Boolean) -> Unit,
     onToggleCalendar: (Boolean) -> Unit,
     onToggleWeather: (Boolean) -> Unit,
+    onRequestCalendarPermission: () -> Unit,
+    onRequestLocationPermission: () -> Unit,
+    onOpenLocationPicker: () -> Unit,
+    onOpenNotificationAccessSettings: () -> Unit,
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenWeather: () -> Unit,
@@ -79,10 +84,16 @@ fun HomeScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Another Widget") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    TextButton(onClick = onOpenAppSettings) {
-                        Text("Settings")
+                    FilledTonalIconButton(
+                        onClick = onOpenAppSettings,
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.compose_nav_settings)
+                        )
                     }
                 }
             )
@@ -101,8 +112,8 @@ fun HomeScreen(
                     ) {
                         if (sessionState.outcome is WidgetConfigSessionViewModel.ConfigOutcome.RenderFailed) {
                             StatusBanner(
-                                title = "Widget render failed",
-                                message = sessionState.outcome.reason,
+                                title = stringResource(R.string.compose_render_failed_title),
+                                message = stringResource(R.string.compose_render_failed_message),
                                 severity = StatusBannerSeverity.ERROR
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -117,11 +128,17 @@ fun HomeScreen(
                             if (sessionState.isConfirming) {
                                 CircularProgressIndicator(
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.height(20.dp).width(20.dp),
+                                    modifier = Modifier.size(20.dp),
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                             } else {
-                                Text("Add ${sessionState.sizeLabel} widget")
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.compose_add_widget_cta, sessionState.sizeLabel))
                             }
                         }
                     }
@@ -136,7 +153,6 @@ fun HomeScreen(
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
         ) {
-            // I08: Only split into two panes when width >= 840dp AND live preview is enabled.
             val isExpandedTwoPane = maxWidth >= 840.dp && settings.showPreview
             if (isExpandedTwoPane) {
                 Row(
@@ -158,9 +174,14 @@ fun HomeScreen(
                         settings = settings,
                         showInlinePreview = false,
                         sessionState = sessionState,
+                        permissionStatus = permissionStatus,
                         onToggleClock = onToggleClock,
                         onToggleCalendar = onToggleCalendar,
                         onToggleWeather = onToggleWeather,
+                        onRequestCalendarPermission = onRequestCalendarPermission,
+                        onRequestLocationPermission = onRequestLocationPermission,
+                        onOpenLocationPicker = onOpenLocationPicker,
+                        onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
                         onOpenClock = onOpenClock,
                         onOpenCalendar = onOpenCalendar,
                         onOpenWeather = onOpenWeather,
@@ -177,9 +198,14 @@ fun HomeScreen(
                     settings = settings,
                     showInlinePreview = settings.showPreview,
                     sessionState = sessionState,
+                    permissionStatus = permissionStatus,
                     onToggleClock = onToggleClock,
                     onToggleCalendar = onToggleCalendar,
                     onToggleWeather = onToggleWeather,
+                    onRequestCalendarPermission = onRequestCalendarPermission,
+                    onRequestLocationPermission = onRequestLocationPermission,
+                    onOpenLocationPicker = onOpenLocationPicker,
+                    onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
                     onOpenClock = onOpenClock,
                     onOpenCalendar = onOpenCalendar,
                     onOpenWeather = onOpenWeather,
@@ -200,9 +226,14 @@ private fun HomeSettingsList(
     settings: SettingsSnapshot,
     showInlinePreview: Boolean,
     sessionState: WidgetConfigSessionViewModel.SessionState,
+    permissionStatus: PermissionStatus,
     onToggleClock: (Boolean) -> Unit,
     onToggleCalendar: (Boolean) -> Unit,
     onToggleWeather: (Boolean) -> Unit,
+    onRequestCalendarPermission: () -> Unit,
+    onRequestLocationPermission: () -> Unit,
+    onOpenLocationPicker: () -> Unit,
+    onOpenNotificationAccessSettings: () -> Unit,
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenWeather: () -> Unit,
@@ -213,6 +244,9 @@ private fun HomeSettingsList(
     onDismissXiaomiWarning: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val systemTimeLabel = stringResource(R.string.compose_home_system_time)
+    val hiddenLabel = stringResource(R.string.compose_home_hidden)
+
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
@@ -230,83 +264,142 @@ private fun HomeSettingsList(
         if (settings.showXiaomiWarning) {
             item(key = "xiaomi_tip") {
                 StatusBanner(
-                    title = "Background updates tip",
-                    message = "Allow unrestricted battery usage so scheduled widget refreshes stay timely.",
+                    title = stringResource(R.string.compose_battery_tip_title),
+                    message = stringResource(R.string.compose_battery_tip_message),
                     severity = StatusBannerSeverity.INFO,
-                    secondaryActionLabel = "Dismiss",
+                    secondaryActionLabel = stringResource(R.string.compose_action_dismiss),
                     onSecondaryAction = onDismissXiaomiWarning
                 )
             }
         }
 
+        if (settings.showEvents && !permissionStatus.hasCalendar) {
+            item(key = "home_calendar_perm") {
+                StatusBanner(
+                    title = stringResource(R.string.compose_calendar_perm_title),
+                    message = stringResource(R.string.compose_calendar_perm_message),
+                    severity = StatusBannerSeverity.WARNING,
+                    primaryActionLabel = stringResource(R.string.compose_action_grant_permission),
+                    onPrimaryAction = onRequestCalendarPermission
+                )
+            }
+        }
+
+        if (settings.showWeather && !settings.isManualLocation && !permissionStatus.hasLocation) {
+            item(key = "home_location_perm") {
+                StatusBanner(
+                    title = stringResource(R.string.compose_weather_perm_title),
+                    message = stringResource(R.string.compose_weather_perm_message),
+                    severity = StatusBannerSeverity.WARNING,
+                    primaryActionLabel = stringResource(R.string.compose_action_allow_location),
+                    onPrimaryAction = onRequestLocationPermission,
+                    secondaryActionLabel = stringResource(R.string.compose_weather_pick_city),
+                    onSecondaryAction = onOpenLocationPicker
+                )
+            }
+        }
+
+        if ((settings.showMusic || settings.showNotifications) && !permissionStatus.hasNotificationAccess) {
+            item(key = "home_notification_perm") {
+                StatusBanner(
+                    title = stringResource(R.string.compose_glance_notification_perm_title),
+                    message = stringResource(R.string.compose_glance_notification_perm_message),
+                    severity = StatusBannerSeverity.WARNING,
+                    primaryActionLabel = stringResource(R.string.compose_action_open_notification_access),
+                    onPrimaryAction = onOpenNotificationAccessSettings
+                )
+            }
+        }
+
         item(key = "content_group") {
-            SettingsGroupCard(title = "Content") {
+            SettingsGroupCard(title = stringResource(R.string.compose_group_content)) {
                 SettingSwitchRow(
-                    title = "Clock",
+                    title = stringResource(R.string.compose_home_clock_title),
                     subtitle = if (settings.showClock) {
-                        val tz = settings.altTimezoneLabel.ifBlank { "System time" }
-                        "${settings.clockTextSize.toInt()} sp · $tz"
+                        val tz = settings.altTimezoneLabel.ifBlank { systemTimeLabel }
+                        stringResource(R.string.compose_home_clock_subtitle, settings.clockTextSize.toInt(), tz)
                     } else {
-                        "Hidden"
+                        hiddenLabel
                     },
+                    leadingIcon = Icons.Rounded.Schedule,
                     checked = settings.showClock,
                     onCheckedChange = onToggleClock,
                     onRowClick = onOpenClock
                 )
                 SettingsGroupDivider()
                 SettingSwitchRow(
-                    title = "Calendar",
-                    subtitle = if (settings.showEvents) {
-                        if (settings.showEventsAsGlanceProvider) "Shown in Second Row" else "Dedicated event row"
-                    } else {
-                        "Hidden"
+                    title = stringResource(R.string.compose_home_calendar_title),
+                    subtitle = when {
+                        !permissionStatus.hasCalendar -> stringResource(R.string.compose_perm_calendar_needed_short)
+                        settings.showEvents && settings.showEventsAsGlanceProvider ->
+                            stringResource(R.string.compose_home_calendar_second_row)
+                        settings.showEvents ->
+                            stringResource(R.string.compose_home_calendar_dedicated)
+                        else -> hiddenLabel
                     },
+                    leadingIcon = Icons.Rounded.CalendarMonth,
                     checked = settings.showEvents,
                     onCheckedChange = onToggleCalendar,
                     onRowClick = onOpenCalendar
                 )
                 SettingsGroupDivider()
                 SettingSwitchRow(
-                    title = "Weather",
-                    subtitle = if (settings.showWeather) {
-                        if (settings.isManualLocation) "Manual · ${settings.customLocationAdd}" else "Automatic location"
-                    } else {
-                        "Hidden"
+                    title = stringResource(R.string.compose_home_weather_title),
+                    subtitle = when {
+                        !settings.showWeather -> hiddenLabel
+                        settings.isManualLocation ->
+                            stringResource(R.string.compose_home_weather_manual, settings.customLocationAdd)
+                        !permissionStatus.hasLocation ->
+                            stringResource(R.string.compose_perm_location_needed_short)
+                        else -> stringResource(R.string.compose_home_weather_auto)
                     },
+                    leadingIcon = Icons.Rounded.WbSunny,
                     checked = settings.showWeather,
                     onCheckedChange = onToggleWeather,
                     onRowClick = onOpenWeather
                 )
                 SettingsGroupDivider()
                 SettingNavRow(
-                    title = "Second Row",
-                    subtitle = "Priority order & candidate details",
+                    title = stringResource(R.string.compose_home_second_row_title),
+                    subtitle = if ((settings.showMusic || settings.showNotifications) && !permissionStatus.hasNotificationAccess) {
+                        stringResource(R.string.compose_perm_notification_needed_short)
+                    } else {
+                        stringResource(R.string.compose_home_second_row_subtitle)
+                    },
+                    leadingIcon = Icons.Rounded.ViewAgenda,
                     onClick = onOpenGlance
                 )
             }
         }
 
         item(key = "appearance_group") {
-            SettingsGroupCard(title = "Appearance") {
+            SettingsGroupCard(title = stringResource(R.string.compose_group_appearance)) {
                 SettingNavRow(
-                    title = "Layout, Font & Date",
-                    subtitle = "Alignment, sizes (${settings.textMainSize.toInt()}/${settings.textSecondSize.toInt()} sp), shadows, date pattern",
+                    title = stringResource(R.string.compose_home_appearance_title),
+                    subtitle = stringResource(
+                        R.string.compose_home_appearance_subtitle,
+                        settings.textMainSize.toInt(),
+                        settings.textSecondSize.toInt()
+                    ),
+                    leadingIcon = Icons.Rounded.Palette,
                     onClick = onOpenAppearance
                 )
             }
         }
 
         item(key = "actions_group") {
-            SettingsGroupCard(title = "Interactions & App") {
+            SettingsGroupCard(title = stringResource(R.string.compose_group_interactions_app)) {
                 SettingNavRow(
-                    title = "Tap Actions",
-                    subtitle = "Calendar, weather & clock targets",
+                    title = stringResource(R.string.compose_home_tap_actions_title),
+                    subtitle = stringResource(R.string.compose_home_tap_actions_subtitle),
+                    leadingIcon = Icons.Rounded.TouchApp,
                     onClick = onOpenTapActions
                 )
                 SettingsGroupDivider()
                 SettingNavRow(
-                    title = "App Settings",
-                    subtitle = "Theme, Refresh Now, Backup & Restore, Diagnostics",
+                    title = stringResource(R.string.compose_home_app_settings_title),
+                    subtitle = stringResource(R.string.compose_home_app_settings_subtitle),
+                    leadingIcon = Icons.Rounded.Tune,
                     onClick = onOpenAppSettings
                 )
             }
@@ -320,115 +413,14 @@ fun LiveWidgetPreviewSection(
     sessionState: WidgetConfigSessionViewModel.SessionState,
     modifier: Modifier = Modifier
 ) {
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000L)
-            nowMillis = System.currentTimeMillis()
-        }
-    }
-
-    val locale = Locale.getDefault()
-    val dateLine = if (settings.dateFormat.isNotBlank()) {
-        when (val res = DateFormatRules.validateAndFormat(
-            pattern = settings.dateFormat,
-            epochMillis = nowMillis,
-            locale = locale,
-            capitalizeWords = settings.isDateCapitalize,
-            uppercase = settings.isDateUppercase
-        )) {
-            is DateFormatRules.ValidationResult.Valid -> res.formatted
-            is DateFormatRules.ValidationResult.Invalid ->
-                SimpleDateFormat("EEEE, MMM d", locale).format(Date(nowMillis))
-        }
-    } else {
-        DateFormatRules.applyCasing(
-            SimpleDateFormat("EEEE, MMM d", locale).format(Date(nowMillis)),
-            locale = locale,
-            capitalizeWords = settings.isDateCapitalize,
-            uppercase = settings.isDateUppercase
-        )
-    }
-
-    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val clockPattern = when {
-        is24Hour -> "HH:mm"
-        settings.showAMPMIndicator -> "h:mm a"
-        else -> "h:mm"
-    }
-    val clockLine = SimpleDateFormat(clockPattern, locale).format(Date(nowMillis))
-    val align = when (settings.widgetAlign) {
-        0 -> Alignment.Start
-        1 -> Alignment.End
-        else -> Alignment.CenterHorizontally
-    }
-    val textAlign = when (settings.widgetAlign) {
-        0 -> TextAlign.Start
-        1 -> TextAlign.End
-        else -> TextAlign.Center
-    }
-
     WidgetPreviewCard(
-        badgeText = "${sessionState.sizeLabel} · Changes apply to all sizes",
+        badgeText = stringResource(R.string.compose_preview_badge, sessionState.sizeLabel),
+        previewContentDescription = stringResource(R.string.compose_preview_content_desc),
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalAlignment = align
-        ) {
-            if (settings.showClock) {
-                Text(
-                    text = clockLine,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = settings.clockTextSize.coerceIn(18f, 44f).sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = textAlign
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-            Text(
-                text = dateLine,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = settings.textMainSize.coerceIn(14f, 28f).sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = textAlign
-            )
-            val secondarySummary = buildList {
-                if (settings.showWeather) {
-                    if (settings.weatherIcon.isNotBlank()) {
-                        val displayTemp = when {
-                            settings.weatherRealTempUnit == "C" && settings.weatherTempUnit == "F" ->
-                                settings.weatherTemp * 9f / 5f + 32f
-                            settings.weatherRealTempUnit == "F" && settings.weatherTempUnit == "C" ->
-                                (settings.weatherTemp - 32f) * 5f / 9f
-                            else -> settings.weatherTemp
-                        }
-                        add("${displayTemp.roundToInt()}°${settings.weatherTempUnit}")
-                    } else if (settings.isManualLocation) {
-                        add("${settings.customLocationAdd} (awaiting weather)")
-                    } else {
-                        add("Weather pending")
-                    }
-                }
-                if (settings.showEvents) {
-                    add("Calendar active")
-                }
-            }.joinToString(" · ")
-            if (secondarySummary.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = secondarySummary,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = settings.textSecondSize.coerceIn(12f, 20f).sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = textAlign
-                )
-            }
-        }
+        RealWidgetPreview(
+            settings = settings,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

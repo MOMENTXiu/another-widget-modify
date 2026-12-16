@@ -8,7 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.flow.StateFlow
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -37,15 +42,24 @@ object AnotherWidgetRoutes {
     const val APP_SETTINGS = "app_settings"
 }
 
+data class PermissionStatus(
+    val hasCalendar: Boolean = false,
+    val hasLocation: Boolean = false,
+    val hasNotificationAccess: Boolean = false,
+    val hasActivityRecognition: Boolean = false
+)
+
 /**
  * Platform callback boundary injected from `MainActivity` so Compose screens never touch
  * Android `Context`, `Intent`, `AppWidgetManager`, or legacy helpers directly.
  */
 interface MainHostCallbacks {
-    fun hasCalendarPermission(): Boolean
-    fun hasLocationPermission(): Boolean
+    val permissionStatus: StateFlow<PermissionStatus>
+    fun refreshPermissions()
     fun requestCalendarPermission()
     fun requestLocationPermission()
+    fun requestActivityRecognitionPermission()
+    fun openNotificationAccessSettings()
     fun openTimeZonePicker()
     fun openLocationPicker()
     fun openCustomFontPicker()
@@ -83,8 +97,22 @@ fun AnotherWidgetNavHost(
     val weatherDraft by weatherViewModel.draft.collectAsStateWithLifecycle()
     val orderedProviders by glanceViewModel.providers.collectAsStateWithLifecycle()
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
+    val permissionStatus by callbacks.permissionStatus.collectAsStateWithLifecycle()
     val credentialsSavedEvent by weatherViewModel.credentialsSavedEvent.collectAsStateWithLifecycle()
     val manualLocationClearedEvent by weatherViewModel.manualLocationClearedEvent.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                callbacks.refreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     var lastHandledCredentialsSaved by rememberSaveable { mutableLongStateOf(0L) }
     var lastHandledManualCleared by rememberSaveable { mutableLongStateOf(0L) }
@@ -120,10 +148,15 @@ fun AnotherWidgetNavHost(
                 HomeScreen(
                     settings = settings,
                     sessionState = sessionState,
+                    permissionStatus = permissionStatus,
                     onToggleClock = { editorViewModel.setShowClock(it) },
                     onToggleCalendar = { enabled ->
-                        editorViewModel.setShowEvents(enabled) {
-                            callbacks.onCalendarTogglePersisted(enabled)
+                        if (enabled && !permissionStatus.hasCalendar) {
+                            callbacks.requestCalendarPermission()
+                        } else {
+                            editorViewModel.setShowEvents(enabled) {
+                                callbacks.onCalendarTogglePersisted(enabled)
+                            }
                         }
                     },
                     onToggleWeather = { enabled ->
@@ -131,6 +164,10 @@ fun AnotherWidgetNavHost(
                             callbacks.onWeatherScheduleChanged()
                         }
                     },
+                    onRequestCalendarPermission = callbacks::requestCalendarPermission,
+                    onRequestLocationPermission = callbacks::requestLocationPermission,
+                    onOpenLocationPicker = callbacks::openLocationPicker,
+                    onOpenNotificationAccessSettings = callbacks::openNotificationAccessSettings,
                     onOpenClock = { navController.navigate(AnotherWidgetRoutes.CLOCK) },
                     onOpenCalendar = { navController.navigate(AnotherWidgetRoutes.CALENDAR) },
                     onOpenWeather = { navController.navigate(AnotherWidgetRoutes.WEATHER) },
@@ -160,12 +197,16 @@ fun AnotherWidgetNavHost(
             composable(AnotherWidgetRoutes.CALENDAR) {
                 CalendarScreen(
                     settings = settings,
-                    hasCalendarPermission = callbacks.hasCalendarPermission(),
+                    hasCalendarPermission = permissionStatus.hasCalendar,
                     onBack = { navController.popBackStack() },
                     onRequestCalendarPermission = callbacks::requestCalendarPermission,
                     onToggleEvents = { enabled ->
-                        editorViewModel.setShowEvents(enabled) {
-                            callbacks.onCalendarTogglePersisted(enabled)
+                        if (enabled && !permissionStatus.hasCalendar) {
+                            callbacks.requestCalendarPermission()
+                        } else {
+                            editorViewModel.setShowEvents(enabled) {
+                                callbacks.onCalendarTogglePersisted(enabled)
+                            }
                         }
                     },
                     onToggleAllDay = editorViewModel::setCalendarAllDay,
@@ -190,7 +231,7 @@ fun AnotherWidgetNavHost(
                 WeatherScreen(
                     settings = settings,
                     draft = weatherDraft,
-                    hasLocationPermission = callbacks.hasLocationPermission(),
+                    hasLocationPermission = permissionStatus.hasLocation,
                     onBack = { navController.popBackStack() },
                     onToggleWeather = { enabled ->
                         editorViewModel.setShowWeather(enabled) {
@@ -223,7 +264,11 @@ fun AnotherWidgetNavHost(
                 GlanceScreen(
                     settings = settings,
                     orderedProviders = orderedProviders,
+                    hasNotificationAccess = permissionStatus.hasNotificationAccess,
+                    hasActivityRecognitionPermission = permissionStatus.hasActivityRecognition,
                     onBack = { navController.popBackStack() },
+                    onOpenNotificationAccessSettings = callbacks::openNotificationAccessSettings,
+                    onRequestActivityRecognitionPermission = callbacks::requestActivityRecognitionPermission,
                     onMoveUp = glanceViewModel::moveUp,
                     onMoveDown = glanceViewModel::moveDown,
                     onToggleShowEventsAsGlance = editorViewModel::setShowEventsAsGlanceProvider,
@@ -234,8 +279,18 @@ fun AnotherWidgetNavHost(
                             callbacks.onGreetingsTogglePersisted()
                         }
                     },
-                    onToggleNotifications = editorViewModel::setShowNotifications,
-                    onToggleMusic = editorViewModel::setShowMusic,
+                    onToggleNotifications = { enabled ->
+                        editorViewModel.setShowNotifications(enabled)
+                        if (enabled && !permissionStatus.hasNotificationAccess) {
+                            callbacks.openNotificationAccessSettings()
+                        }
+                    },
+                    onToggleMusic = { enabled ->
+                        editorViewModel.setShowMusic(enabled)
+                        if (enabled && !permissionStatus.hasNotificationAccess) {
+                            callbacks.openNotificationAccessSettings()
+                        }
+                    },
                     onUpdateCustomNotes = editorViewModel::setCustomNotes,
                     onOpenMusicFilter = callbacks::openMusicFilter,
                     onOpenNotificationsFilter = callbacks::openNotificationsFilter,

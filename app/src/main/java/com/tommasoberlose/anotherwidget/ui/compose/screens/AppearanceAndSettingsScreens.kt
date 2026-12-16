@@ -4,6 +4,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
@@ -12,10 +13,33 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -29,7 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.rules.DateFormatRules
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
 import com.tommasoberlose.anotherwidget.global.Constants
@@ -72,13 +98,22 @@ fun AppearanceScreen(
         else -> 0
     }
 
+    val mainSizeTitle = stringResource(R.string.compose_appearance_main_size)
+    val secondSizeTitle = stringResource(R.string.compose_appearance_second_size)
+    val spUnit = stringResource(R.string.compose_unit_sp)
+
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Appearance") },
+                title = { Text(stringResource(R.string.compose_appearance_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -93,20 +128,21 @@ fun AppearanceScreen(
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
             item {
-                SettingsGroupCard(title = "Layout") {
+                SettingsGroupCard(title = stringResource(R.string.compose_appearance_group_layout)) {
                     SegmentedChoiceRow(
-                        title = "Widget alignment",
+                        title = stringResource(R.string.compose_appearance_alignment),
                         options = listOf(
-                            Constants.WidgetAlign.LEFT.rawValue to "Left",
-                            Constants.WidgetAlign.CENTER.rawValue to "Center",
-                            Constants.WidgetAlign.RIGHT.rawValue to "Right"
+                            Constants.WidgetAlign.LEFT.rawValue to stringResource(R.string.compose_appearance_align_left),
+                            Constants.WidgetAlign.CENTER.rawValue to stringResource(R.string.compose_appearance_align_center),
+                            Constants.WidgetAlign.RIGHT.rawValue to stringResource(R.string.compose_appearance_align_right)
                         ),
                         selected = settings.widgetAlign,
                         onSelect = onSelectAlign
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show section dividers",
+                        title = stringResource(R.string.compose_appearance_dividers),
+                        leadingIcon = Icons.Rounded.HorizontalRule,
                         checked = settings.showDividers,
                         onCheckedChange = onToggleDividers
                     )
@@ -114,14 +150,14 @@ fun AppearanceScreen(
             }
 
             item {
-                SettingsGroupCard(title = "Typography & shadows") {
+                SettingsGroupCard(title = stringResource(R.string.compose_appearance_group_typography)) {
                     SegmentedChoiceRow(
-                        title = "Font family",
+                        title = stringResource(R.string.compose_appearance_font_family),
                         options = buildList {
-                            add(0 to "System")
-                            add(Constants.CUSTOM_FONT_GOOGLE_SANS to "Google Sans")
+                            add(0 to stringResource(R.string.compose_appearance_font_system))
+                            add(Constants.CUSTOM_FONT_GOOGLE_SANS to stringResource(R.string.compose_appearance_font_google_sans))
                             if (settings.customFontFile.isNotBlank()) {
-                                add(Constants.CUSTOM_FONT_DOWNLOADED to "Custom")
+                                add(Constants.CUSTOM_FONT_DOWNLOADED to stringResource(R.string.compose_appearance_font_custom))
                             }
                         },
                         selected = settings.customFont.let {
@@ -135,37 +171,57 @@ fun AppearanceScreen(
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Browse custom fonts",
-                        subtitle = settings.customFontName.ifBlank { "Pick Google Sans variant or downloadable font" },
+                        title = stringResource(R.string.compose_appearance_browse_fonts),
+                        subtitle = settings.customFontName.ifBlank {
+                            stringResource(R.string.compose_appearance_browse_fonts_subtitle)
+                        },
+                        leadingIcon = Icons.Rounded.FontDownload,
                         onClick = onOpenCustomFontPicker
                     )
                     SettingsGroupDivider()
                     SizeStepperRow(
-                        title = "Main line size",
+                        title = mainSizeTitle,
                         value = settings.textMainSize,
                         minValue = 8f,
                         maxValue = 200f,
-                        onValueChange = onMainSizeChange
+                        onValueChange = onMainSizeChange,
+                        unitSuffix = spUnit,
+                        decreaseContentDescription = stringResource(R.string.compose_action_decrease, mainSizeTitle),
+                        increaseContentDescription = stringResource(R.string.compose_action_increase, mainSizeTitle)
                     )
                     SettingsGroupDivider()
                     SizeStepperRow(
-                        title = "Second line size",
+                        title = secondSizeTitle,
                         value = settings.textSecondSize,
                         minValue = 8f,
                         maxValue = 200f,
-                        onValueChange = onSecondSizeChange
+                        onValueChange = onSecondSizeChange,
+                        unitSuffix = spUnit,
+                        decreaseContentDescription = stringResource(R.string.compose_action_decrease, secondSizeTitle),
+                        increaseContentDescription = stringResource(R.string.compose_action_increase, secondSizeTitle)
                     )
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
-                        title = "Shadow target theme",
-                        options = listOf(false to "Light", true to "Dark"),
+                        title = stringResource(R.string.compose_appearance_shadow_theme),
+                        options = listOf(
+                            false to stringResource(R.string.compose_appearance_theme_light),
+                            true to stringResource(R.string.compose_appearance_theme_dark)
+                        ),
                         selected = editingDarkShadow,
                         onSelect = { editingDarkShadow = it }
                     )
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
-                        title = if (editingDarkShadow) "Dark text shadow" else "Light text shadow",
-                        options = listOf(0 to "Off", 1 to "Normal", 2 to "Strong"),
+                        title = if (editingDarkShadow) {
+                            stringResource(R.string.compose_appearance_shadow_dark)
+                        } else {
+                            stringResource(R.string.compose_appearance_shadow_light)
+                        },
+                        options = listOf(
+                            0 to stringResource(R.string.compose_appearance_shadow_off),
+                            1 to stringResource(R.string.compose_appearance_shadow_normal),
+                            2 to stringResource(R.string.compose_appearance_shadow_strong)
+                        ),
                         selected = if (editingDarkShadow) settings.textShadowDark else settings.textShadow,
                         onSelect = { level -> onSelectShadow(level, editingDarkShadow) }
                     )
@@ -173,7 +229,7 @@ fun AppearanceScreen(
             }
 
             item {
-                SettingsGroupCard(title = "Date format") {
+                SettingsGroupCard(title = stringResource(R.string.compose_appearance_group_date)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -183,28 +239,29 @@ fun AppearanceScreen(
                         OutlinedTextField(
                             value = datePatternDraft,
                             onValueChange = { datePatternDraft = it.take(128) },
-                            label = { Text("Custom SimpleDateFormat pattern (max 128 chars)") },
+                            label = { Text(stringResource(R.string.compose_appearance_date_pattern_label)) },
+                            leadingIcon = { Icon(Icons.Rounded.DateRange, contentDescription = null) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         when (dateValidation) {
                             is DateFormatRules.ValidationResult.Valid -> {
                                 Text(
-                                    text = "Preview: ${dateValidation.formatted}",
+                                    text = stringResource(R.string.compose_appearance_date_preview, dateValidation.formatted),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             is DateFormatRules.ValidationResult.Invalid -> {
                                 StatusBanner(
-                                    title = "Invalid date pattern",
+                                    title = stringResource(R.string.compose_appearance_date_invalid_title),
                                     message = dateValidation.reason,
                                     severity = StatusBannerSeverity.ERROR
                                 )
                             }
                             null -> {
                                 Text(
-                                    text = "Using localized default date format",
+                                    text = stringResource(R.string.compose_appearance_date_default_hint),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -215,13 +272,23 @@ fun AppearanceScreen(
                             enabled = datePatternDraft.isBlank() || dateValidation is DateFormatRules.ValidationResult.Valid,
                             modifier = Modifier.defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
                         ) {
-                            Text("Save date format")
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.compose_appearance_save_date))
                         }
                     }
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
-                        title = "Date capitalization",
-                        options = listOf(0 to "Normal", 1 to "Capitalize", 2 to "Uppercase"),
+                        title = stringResource(R.string.compose_appearance_date_casing),
+                        options = listOf(
+                            0 to stringResource(R.string.compose_appearance_casing_normal),
+                            1 to stringResource(R.string.compose_appearance_casing_capitalize),
+                            2 to stringResource(R.string.compose_appearance_casing_uppercase)
+                        ),
                         selected = currentCasingMode,
                         onSelect = { mode ->
                             when (mode) {
@@ -250,9 +317,14 @@ fun TapActionsScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Tap Actions") },
+                title = { Text(stringResource(R.string.compose_home_tap_actions_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -266,28 +338,32 @@ fun TapActionsScreen(
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
             item {
-                SettingsGroupCard(title = "Widget click targets") {
+                SettingsGroupCard(title = stringResource(R.string.compose_tap_group_targets)) {
                     SettingNavRow(
-                        title = "Date / Calendar tap",
-                        subtitle = "Choose app opened on date tap",
+                        title = stringResource(R.string.compose_tap_date_title),
+                        subtitle = stringResource(R.string.compose_tap_date_subtitle),
+                        leadingIcon = Icons.Rounded.CalendarMonth,
                         onClick = onOpenCalendarAppPicker
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Weather tap",
-                        subtitle = "Choose app opened on weather tap",
+                        title = stringResource(R.string.compose_tap_weather_title),
+                        subtitle = stringResource(R.string.compose_tap_weather_subtitle),
+                        leadingIcon = Icons.Rounded.WbSunny,
                         onClick = onOpenWeatherAppPicker
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Clock tap",
-                        subtitle = "Choose app opened on clock tap",
+                        title = stringResource(R.string.compose_tap_clock_title),
+                        subtitle = stringResource(R.string.compose_clock_tap_action_subtitle),
+                        leadingIcon = Icons.Rounded.Schedule,
                         onClick = onOpenClockAppPicker
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Event tap behavior",
-                        subtitle = "Managed in Calendar settings",
+                        title = stringResource(R.string.compose_tap_event_title),
+                        subtitle = stringResource(R.string.compose_tap_event_subtitle),
+                        leadingIcon = Icons.Rounded.Event,
                         onClick = onOpenCalendarScreen
                     )
                 }
@@ -316,18 +392,20 @@ fun AppSettingsScreen(
     if (showClearLogsDialog) {
         AlertDialog(
             onDismissRequest = { showClearLogsDialog = false },
-            title = { Text("Clear diagnostic logs?") },
-            text = { Text("This permanently removes all locally stored debug log files.") },
+            title = { Text(stringResource(R.string.compose_settings_clear_logs_title)) },
+            text = { Text(stringResource(R.string.compose_settings_clear_logs_message)) },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         showClearLogsDialog = false
                         onClearDiagnosticLogs()
                     }
-                ) { Text("Clear") }
+                ) { Text(stringResource(R.string.compose_action_clear)) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearLogsDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showClearLogsDialog = false }) {
+                    Text(stringResource(R.string.compose_action_cancel))
+                }
             }
         )
     }
@@ -336,9 +414,14 @@ fun AppSettingsScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("App Settings") },
+                title = { Text(stringResource(R.string.compose_home_app_settings_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -352,26 +435,28 @@ fun AppSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
             item {
-                SettingsGroupCard(title = "Preview & theme") {
+                SettingsGroupCard(title = stringResource(R.string.compose_settings_group_preview_theme)) {
                     SegmentedChoiceRow(
-                        title = "App theme",
+                        title = stringResource(R.string.compose_settings_app_theme),
                         options = listOf(
-                            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM to "System",
-                            AppCompatDelegate.MODE_NIGHT_NO to "Light",
-                            AppCompatDelegate.MODE_NIGHT_YES to "Dark"
+                            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM to stringResource(R.string.compose_settings_theme_system),
+                            AppCompatDelegate.MODE_NIGHT_NO to stringResource(R.string.compose_appearance_theme_light),
+                            AppCompatDelegate.MODE_NIGHT_YES to stringResource(R.string.compose_appearance_theme_dark)
                         ),
                         selected = settings.darkThemePreference,
                         onSelect = onSelectDarkTheme
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show live preview",
+                        title = stringResource(R.string.compose_settings_show_preview),
+                        leadingIcon = Icons.Rounded.Visibility,
                         checked = settings.showPreview,
                         onCheckedChange = onToggleShowPreview
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show wallpaper in preview",
+                        title = stringResource(R.string.compose_settings_show_wallpaper),
+                        leadingIcon = Icons.Rounded.Wallpaper,
                         checked = settings.showWallpaper,
                         onCheckedChange = onToggleShowWallpaper
                     )
@@ -379,45 +464,51 @@ fun AppSettingsScreen(
             }
 
             item {
-                SettingsGroupCard(title = "Data & maintenance") {
+                SettingsGroupCard(title = stringResource(R.string.compose_settings_group_data)) {
                     SettingNavRow(
-                        title = "Refresh widget now",
-                        subtitle = "Re-sync weather, calendar & media",
+                        title = stringResource(R.string.compose_settings_refresh_now),
+                        subtitle = stringResource(R.string.compose_settings_refresh_now_subtitle),
+                        leadingIcon = Icons.Rounded.Refresh,
                         onClick = onRefreshNow
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Backup & Restore",
-                        subtitle = "Export or import JSON v1 settings",
+                        title = stringResource(R.string.compose_settings_backup_restore),
+                        subtitle = stringResource(R.string.compose_settings_backup_restore_subtitle),
+                        leadingIcon = Icons.Rounded.Backup,
                         onClick = onOpenBackupRestore
                     )
                 }
             }
 
             item {
-                SettingsGroupCard(title = "Diagnostics & links") {
+                SettingsGroupCard(title = stringResource(R.string.compose_settings_group_diagnostics)) {
                     SettingSwitchRow(
-                        title = "Debug mode",
-                        subtitle = "Opt-in local diagnostic logging",
+                        title = stringResource(R.string.compose_settings_debug_mode),
+                        subtitle = stringResource(R.string.compose_settings_debug_mode_subtitle),
+                        leadingIcon = Icons.Rounded.BugReport,
                         checked = settings.debugMode,
                         onCheckedChange = onToggleDebugMode
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Clear diagnostic logs",
-                        subtitle = "Delete local debug log files",
+                        title = stringResource(R.string.compose_settings_clear_logs),
+                        subtitle = stringResource(R.string.compose_settings_clear_logs_subtitle),
+                        leadingIcon = Icons.Rounded.DeleteOutline,
                         onClick = { showClearLogsDialog = true }
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Feedback & Issues",
-                        subtitle = "Open project issue tracker",
+                        title = stringResource(R.string.compose_settings_feedback),
+                        subtitle = stringResource(R.string.compose_settings_feedback_subtitle),
+                        leadingIcon = Icons.Rounded.Feedback,
                         onClick = onOpenFeedback
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Privacy policy",
-                        subtitle = "Read privacy policy",
+                        title = stringResource(R.string.compose_settings_privacy),
+                        subtitle = stringResource(R.string.compose_settings_privacy_subtitle),
+                        leadingIcon = Icons.Rounded.PrivacyTip,
                         onClick = onOpenPrivacyPolicy
                     )
                 }

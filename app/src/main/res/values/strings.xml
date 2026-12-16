@@ -392,4 +392,230 @@
     <string name="color_copied">Color copied into the clipboard.</string>
     <string name="error_copy_color">The color cannot be copied.</string>
     <string name="default_apps_settings_header">Default apps</string>
+
+    <!-- Compose M3 Expressive UI -->
+    <string name="compose_nav_back">Back</string>
+    <string name="compose_nav_settings">Settings</string>
+    <string name="compose_action_save">Save</string>
+    <string name="compose_action_saving">Saving…</string>
+    <string name="compose_action_cancel">Cancel</string>
+    <string name="compose_action_dismiss">Dismiss</string>
+    <string name="compose_action_allow">Allow</string>
+    <string name="compose_action_clear">Clear</string>
+    <string name="compose_action_decrease">Decrease %1$s</string>
+    <string name="compose_action_increase">Increase %1$s</string>
+    <string name="compose_action_move_up">Move up</string>
+    <string name="compose_action_move_down">Move down</string>
+    <string name="compose_unit_sp">sp</string>
+
+    <string name="compose_preview_badge">%1$s · Changes apply to all sizes</string>
+    <string name="compose_preview_content_desc">Widget live preview</string>
+    <string name="compose_preview_calendar_active">Calendar active</string>
+    <string name="compose_preview_weather_pending">Weather pending</string>
+    <string name="compose_preview_weather_awaiting">%1$s (awaiting weather)</string>
+    <string name="compose_add_widget_cta">Add %1$s widget</string>
+    <string name="compose_render_failed_title">Widget render failed</string>
+
+    <string name="compose_battery_tip_title">Background updates tip</string>
+    <string name="compose_battery_tip_message">Allow unrestricted battery usage so scheduled widget refreshes stay timely.</string>
+
+    <string name="compose_group_content">Content</string>
+    <string name="compose_group_appearance">Appearance</string>
+    <string name="compose_group_interactions_app">Interactions &amp; App</string>
+
+    <string name="compose_home_clock_title">Clock</string>
+    <string name="compose_home_clock_subtitle">%1$d sp · %2$s</string>
+    <string name="compose_home_system_time">System time</string>
+    <string name="compose_home_hidden">Hidden</string>
+    <string name="compose_home_calendar_title">Calendar</string>
+    <string name="compose_home_calendar_second_row">Shown in Second Row</string>
+    <string name="compose_home_calendar_dedicated">Dedicated event row</string>
+    <string name="compose_home_weather_title">Weather</string>
+    <string name="compose_home_weather_manual">Manual · %1$s</string>
+    <string name="compose_home_weather_auto">Automatic location</string>
+    <string name="compose_home_second_row_title">Second Row</string>
+    <string name="compose_home_second_row_subtitle">Priority order &amp; candidate details</string>
+    <string name="compose_home_appearance_title">Layout, Font &amp; Date</string>
+    <string name="compose_home_appearance_subtitle">Alignment, sizes (%1$d/%2$d sp), shadows, date pattern</string>
+    <string name="compose_home_tap_actions_title">Tap Actions</string>
+    <string name="compose_home_tap_actions_subtitle">Calendar, weather &amp; clock targets</string>
+    <string name="compose_home_app_settings_title">App Settings</string>
+    <string name="compose_home_app_settings_subtitle">Theme, Refresh Now, Backup &amp; Restore, Diagnostics</string>
+
+    <!-- Clock Screen -->
+    <string name="compose_clock_group_display">Display</string>
+    <string name="compose_clock_show">Show clock</string>
+    <string name="compose_clock_show_ampm">Show AM/PM indicator</string>
+    <string name="compose_clock_show_ampm_subtitle">Displayed in 12-hour format</string>
+    <string name="compose_clock_size">Clock text size</string>
+    <string name="compose_clock_group_tz_tap">Time zone &amp; tap target</string>
+    <string name="compose_clock_second_tz">Second time zone</string>
+    <string name="compose_clock_second_tz_off">System time only</string>
+    <string name="compose_clock_tap_action">Clock tap action</string>
+    <string name="compose_clock_tap_action_subtitle">Choose app opened on clock tap</string>
+
+    <!-- Calendar Screen -->
+    <string name="compose_calendar_perm_title">Calendar permission needed</string>
+    <string name="compose_calendar_perm_message">Grant Read Calendar access to display upcoming events on your widget.</string>
+    <string name="compose_calendar_group_events">Calendar events</string>
+    <string name="compose_calendar_show">Show calendar events</string>
+    <string name="compose_calendar_look_ahead">Look-ahead window</string>
+    <string name="compose_calendar_window_30m">30m</string>
+    <string name="compose_calendar_window_1h">1h</string>
+    <string name="compose_calendar_window_3h">3h</string>
+    <string name="compose_calendar_window_6h">6h</string>
+    <string name="compose_calendar_window_12h">12h</string>
+    <string name="compose_calendar_window_1d">1d</string>
+    <string name="compose_calendar_window_3d">3d</string>
+    <string name="compose_calendar_window_7d">7d</string>
+    <string name="compose_calendar_second_row_placement">Second Row placement</string>
+    <string name="compose_calendar_second_row_in_priority">Events participate in Second Row priority</string>
+    <string name="compose_calendar_second_row_dedicated">Events use the dedicated event row</string>
+    <string name="compose_calendar_group_filters">Filters &amp; display</string>
+    <string name="compose_calendar_all_day">Show all-day events</string>
+    <string name="compose_calendar_declined">Show declined events</string>
+    <string name="compose_calendar_invited">Show invited events</string>
+    <string name="compose_calendar_accepted">Show accepted events</string>
+    <string name="compose_calendar_only_busy">Show only busy events</string>
+    <string name="compose_calendar_diff_time">Show time remaining</string>
+    <string name="compose_calendar_multiline">Allow multi-line event title</string>
+    <string name="compose_calendar_paging_arrows">Show event paging arrows</string>
+    <string name="compose_calendar_group_tap">Event tap behavior</string>
+    <string name="compose_calendar_open_details">Open event details on tap</string>
+    <string name="compose_calendar_open_details_subtitle">Single owner for calendar event click action (off = open calendar day)</string>
+
+    <!-- Weather Screen -->
+    <string name="compose_weather_provider_error_title">Weather provider error</string>
+    <string name="compose_weather_location_error_title">Location error</string>
+    <string name="compose_weather_perm_title">Location permission needed</string>
+    <string name="compose_weather_perm_message">Grant location permission for automatic weather, or pick a manual city.</string>
+    <string name="compose_weather_pick_city">Pick city</string>
+    <string name="compose_weather_group_location">Weather &amp; location</string>
+    <string name="compose_weather_show">Show weather</string>
+    <string name="compose_weather_location">Location</string>
+    <string name="compose_weather_use_auto">Use automatic location</string>
+    <string name="compose_weather_use_auto_subtitle">Clears manual city and resumes GPS/network checks</string>
+    <string name="compose_weather_switch_auto_title">Switch to automatic location?</string>
+    <string name="compose_weather_switch_auto_message">This clears the selected manual city (%1$s) and resumes device location checks.</string>
+    <string name="compose_weather_switch_auto_confirm">Switch to auto</string>
+    <string name="compose_weather_group_qweather">QWeather credentials</string>
+    <string name="compose_weather_key_will_clear">Stored API key will be cleared on Save</string>
+    <string name="compose_weather_key_configured">API key configured (leave blank to keep)</string>
+    <string name="compose_weather_key_not_set">API key not set</string>
+    <string name="compose_weather_clear_key">Clear key</string>
+    <string name="compose_weather_host_label">API Host</string>
+    <string name="compose_weather_key_label">New API Key (in-memory until Save)</string>
+    <string name="compose_weather_android_restriction">Android app restriction</string>
+    <string name="compose_weather_android_restriction_subtitle">Send package &amp; signing cert headers</string>
+    <string name="compose_weather_tested_input">Tested input</string>
+    <string name="compose_weather_test_connection">Test connection</string>
+    <string name="compose_weather_testing">Testing…</string>
+    <string name="compose_weather_group_units">Units, refresh &amp; icons</string>
+    <string name="compose_weather_temp_unit">Temperature unit</string>
+    <string name="compose_weather_refresh_interval">Check interval (3h forecast cache reused)</string>
+    <string name="compose_weather_interval_24h">24h</string>
+    <string name="compose_weather_icon_pack">Weather icon pack</string>
+    <string name="compose_weather_pack_default">Default</string>
+    <string name="compose_weather_pack_minimal">Minimal</string>
+    <string name="compose_weather_pack_cool">Cool</string>
+    <string name="compose_weather_pack_google_news">Google News</string>
+
+    <!-- Second Row / Glance Screen -->
+    <string name="compose_glance_priority_title">Priority order</string>
+    <string name="compose_glance_priority_message">Dedicated calendar event takes precedence when active unless routed to Second Row. First available candidate from top to bottom is displayed.</string>
+    <string name="compose_glance_group_toggles">Candidate toggles</string>
+    <string name="compose_glance_events_in_second_row">Calendar events in Second Row</string>
+    <string name="compose_glance_playing_media">Playing media</string>
+    <string name="compose_glance_notifications">Notifications</string>
+    <string name="compose_glance_next_alarm">Next alarm</string>
+    <string name="compose_glance_battery">Battery &amp; charging</string>
+    <string name="compose_glance_greetings">Greetings</string>
+    <string name="compose_glance_steps">Daily steps</string>
+    <string name="compose_glance_custom_notes">Custom notes</string>
+    <string name="compose_glance_media_format">Media info format</string>
+    <string name="compose_glance_media_format_subtitle">Customize title, artist &amp; album template</string>
+    <string name="compose_glance_note_label">Custom note text</string>
+    <string name="compose_glance_save_note">Save note</string>
+
+    <!-- Appearance Screen -->
+    <string name="compose_appearance_title">Appearance</string>
+    <string name="compose_appearance_group_layout">Layout</string>
+    <string name="compose_appearance_alignment">Widget alignment</string>
+    <string name="compose_appearance_align_left">Left</string>
+    <string name="compose_appearance_align_center">Center</string>
+    <string name="compose_appearance_align_right">Right</string>
+    <string name="compose_appearance_dividers">Show section dividers</string>
+    <string name="compose_appearance_group_typography">Typography &amp; shadows</string>
+    <string name="compose_appearance_font_family">Font family</string>
+    <string name="compose_appearance_font_system">System</string>
+    <string name="compose_appearance_font_google_sans">Google Sans</string>
+    <string name="compose_appearance_font_custom">Custom</string>
+    <string name="compose_appearance_browse_fonts">Browse custom fonts</string>
+    <string name="compose_appearance_browse_fonts_subtitle">Pick Google Sans variant or downloadable font</string>
+    <string name="compose_appearance_main_size">Main line size</string>
+    <string name="compose_appearance_second_size">Second line size</string>
+    <string name="compose_appearance_shadow_theme">Shadow target theme</string>
+    <string name="compose_appearance_theme_light">Light</string>
+    <string name="compose_appearance_theme_dark">Dark</string>
+    <string name="compose_appearance_shadow_light">Light text shadow</string>
+    <string name="compose_appearance_shadow_dark">Dark text shadow</string>
+    <string name="compose_appearance_shadow_off">Off</string>
+    <string name="compose_appearance_shadow_normal">Normal</string>
+    <string name="compose_appearance_shadow_strong">Strong</string>
+    <string name="compose_appearance_group_date">Date format</string>
+    <string name="compose_appearance_date_pattern_label">Custom SimpleDateFormat pattern (max 128 chars)</string>
+    <string name="compose_appearance_date_preview">Preview: %1$s</string>
+    <string name="compose_appearance_date_invalid_title">Invalid date pattern</string>
+    <string name="compose_appearance_date_default_hint">Using localized default date format</string>
+    <string name="compose_appearance_save_date">Save date format</string>
+    <string name="compose_appearance_date_casing">Date capitalization</string>
+    <string name="compose_appearance_casing_normal">Normal</string>
+    <string name="compose_appearance_casing_capitalize">Capitalize</string>
+    <string name="compose_appearance_casing_uppercase">Uppercase</string>
+
+    <!-- Tap Actions Screen -->
+    <string name="compose_tap_group_targets">Widget click targets</string>
+    <string name="compose_tap_date_title">Date / Calendar tap</string>
+    <string name="compose_tap_date_subtitle">Choose app opened on date tap</string>
+    <string name="compose_tap_weather_title">Weather tap</string>
+    <string name="compose_tap_weather_subtitle">Choose app opened on weather tap</string>
+    <string name="compose_tap_clock_title">Clock tap</string>
+    <string name="compose_tap_event_title">Event tap behavior</string>
+    <string name="compose_tap_event_subtitle">Managed in Calendar settings</string>
+
+    <!-- App Settings Screen -->
+    <string name="compose_settings_group_preview_theme">Preview &amp; theme</string>
+    <string name="compose_settings_app_theme">App theme</string>
+    <string name="compose_settings_theme_system">System</string>
+    <string name="compose_settings_show_preview">Show live preview</string>
+    <string name="compose_settings_show_wallpaper">Show wallpaper in preview</string>
+    <string name="compose_settings_group_data">Data &amp; maintenance</string>
+    <string name="compose_settings_refresh_now">Refresh widget now</string>
+    <string name="compose_settings_refresh_now_subtitle">Re-sync weather, calendar &amp; media</string>
+    <string name="compose_settings_backup_restore">Backup &amp; Restore</string>
+    <string name="compose_settings_backup_restore_subtitle">Export or import JSON v1 settings</string>
+    <string name="compose_settings_group_diagnostics">Diagnostics &amp; links</string>
+    <string name="compose_settings_debug_mode">Debug mode</string>
+    <string name="compose_settings_debug_mode_subtitle">Opt-in local diagnostic logging</string>
+    <string name="compose_settings_clear_logs">Clear diagnostic logs</string>
+    <string name="compose_settings_clear_logs_subtitle">Delete local debug log files</string>
+    <string name="compose_settings_clear_logs_title">Clear diagnostic logs?</string>
+    <string name="compose_settings_clear_logs_message">This permanently removes all locally stored debug log files.</string>
+    <string name="compose_settings_feedback">Feedback &amp; Issues</string>
+    <string name="compose_settings_feedback_subtitle">Open project issue tracker</string>
+    <string name="compose_settings_privacy">Privacy policy</string>
+    <string name="compose_settings_privacy_subtitle">Read privacy policy</string>
+
+    <!-- Runtime Permissions & Status -->
+    <string name="compose_render_failed_message">Widget render failed. Please retry.</string>
+    <string name="compose_action_grant_permission">Grant permission</string>
+    <string name="compose_action_allow_location">Allow location</string>
+    <string name="compose_action_open_notification_access">Open Notification Access</string>
+    <string name="compose_perm_calendar_needed_short">Calendar permission required</string>
+    <string name="compose_perm_location_needed_short">Auto location · Permission required</string>
+    <string name="compose_perm_notification_needed_short">Notification Access required</string>
+    <string name="compose_glance_notification_perm_title">Notification Access required</string>
+    <string name="compose_glance_notification_perm_message">Enable Notification Access in system settings to display playing media and active notifications on the widget.</string>
+    <string name="compose_glance_activity_perm_title">Physical activity permission required</string>
+    <string name="compose_glance_activity_perm_message">Allow physical activity access to display daily step count on the widget.</string>
 </resources>

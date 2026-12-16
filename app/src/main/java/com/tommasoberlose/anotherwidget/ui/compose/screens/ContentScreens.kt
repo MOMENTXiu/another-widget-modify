@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
@@ -12,13 +13,53 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.EventBusy
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.ShortText
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.WavingHand
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,8 +74,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.tommasoberlose.anotherwidget.R
 import com.tommasoberlose.anotherwidget.core.state.SettingsSnapshot
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.ui.compose.components.SegmentedChoiceRow
@@ -59,13 +103,20 @@ fun ClockScreen(
     onOpenTimeZonePicker: () -> Unit,
     onOpenClockAppPicker: () -> Unit
 ) {
+    val clockSizeTitle = stringResource(R.string.compose_clock_size)
+
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Clock") },
+                title = { Text(stringResource(R.string.compose_home_clock_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -80,40 +131,47 @@ fun ClockScreen(
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
             item {
-                SettingsGroupCard(title = "Display") {
+                SettingsGroupCard(title = stringResource(R.string.compose_clock_group_display)) {
                     SettingSwitchRow(
-                        title = "Show clock",
+                        title = stringResource(R.string.compose_clock_show),
+                        leadingIcon = Icons.Rounded.Schedule,
                         checked = settings.showClock,
                         onCheckedChange = onToggleClock
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show AM/PM indicator",
-                        subtitle = "Displayed in 12-hour format",
+                        title = stringResource(R.string.compose_clock_show_ampm),
+                        subtitle = stringResource(R.string.compose_clock_show_ampm_subtitle),
+                        leadingIcon = Icons.Rounded.HourglassTop,
                         checked = settings.showAMPMIndicator,
                         onCheckedChange = onToggleAmPm
                     )
                     SettingsGroupDivider()
                     SizeStepperRow(
-                        title = "Clock text size",
+                        title = clockSizeTitle,
                         value = settings.clockTextSize,
                         minValue = 12f,
                         maxValue = 300f,
-                        onValueChange = onClockSizeChange
+                        onValueChange = onClockSizeChange,
+                        unitSuffix = stringResource(R.string.compose_unit_sp),
+                        decreaseContentDescription = stringResource(R.string.compose_action_decrease, clockSizeTitle),
+                        increaseContentDescription = stringResource(R.string.compose_action_increase, clockSizeTitle)
                     )
                 }
             }
             item {
-                SettingsGroupCard(title = "Time zone & tap target") {
+                SettingsGroupCard(title = stringResource(R.string.compose_clock_group_tz_tap)) {
                     SettingNavRow(
-                        title = "Second time zone",
-                        subtitle = settings.altTimezoneLabel.ifBlank { "System time only" },
+                        title = stringResource(R.string.compose_clock_second_tz),
+                        subtitle = settings.altTimezoneLabel.ifBlank { stringResource(R.string.compose_clock_second_tz_off) },
+                        leadingIcon = Icons.Rounded.Public,
                         onClick = onOpenTimeZonePicker
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Clock tap action",
-                        subtitle = "Choose app opened on clock tap",
+                        title = stringResource(R.string.compose_clock_tap_action),
+                        subtitle = stringResource(R.string.compose_clock_tap_action_subtitle),
+                        leadingIcon = Icons.Rounded.TouchApp,
                         onClick = onOpenClockAppPicker
                     )
                 }
@@ -146,9 +204,14 @@ fun CalendarScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Calendar") },
+                title = { Text(stringResource(R.string.compose_home_calendar_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -165,105 +228,116 @@ fun CalendarScreen(
             if (!hasCalendarPermission) {
                 item {
                     StatusBanner(
-                        title = "Calendar permission needed",
-                        message = "Grant Read Calendar access to display upcoming events on your widget.",
+                        title = stringResource(R.string.compose_calendar_perm_title),
+                        message = stringResource(R.string.compose_calendar_perm_message),
                         severity = StatusBannerSeverity.WARNING,
-                        primaryActionLabel = "Allow",
+                        primaryActionLabel = stringResource(R.string.compose_action_grant_permission),
                         onPrimaryAction = onRequestCalendarPermission
                     )
                 }
             }
             item {
-                SettingsGroupCard(title = "Calendar events") {
+                SettingsGroupCard(title = stringResource(R.string.compose_calendar_group_events)) {
                     SettingSwitchRow(
-                        title = "Show calendar events",
+                        title = stringResource(R.string.compose_calendar_show),
+                        leadingIcon = Icons.Rounded.CalendarMonth,
                         checked = settings.showEvents,
                         onCheckedChange = onToggleEvents
                     )
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
-                        title = "Look-ahead window",
+                        title = stringResource(R.string.compose_calendar_look_ahead),
                         options = listOf(
-                            6 to "30m",
-                            7 to "1h",
-                            0 to "3h",
-                            1 to "6h",
-                            2 to "12h",
-                            3 to "1d",
-                            4 to "3d",
-                            5 to "7d"
+                            6 to stringResource(R.string.compose_calendar_window_30m),
+                            7 to stringResource(R.string.compose_calendar_window_1h),
+                            0 to stringResource(R.string.compose_calendar_window_3h),
+                            1 to stringResource(R.string.compose_calendar_window_6h),
+                            2 to stringResource(R.string.compose_calendar_window_12h),
+                            3 to stringResource(R.string.compose_calendar_window_1d),
+                            4 to stringResource(R.string.compose_calendar_window_3d),
+                            5 to stringResource(R.string.compose_calendar_window_7d)
                         ),
                         selected = settings.showUntil.coerceIn(0, 7),
                         onSelect = onSelectShowUntil
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Second Row placement",
+                        title = stringResource(R.string.compose_calendar_second_row_placement),
                         subtitle = if (settings.showEventsAsGlanceProvider) {
-                            "Events participate in Second Row priority"
+                            stringResource(R.string.compose_calendar_second_row_in_priority)
                         } else {
-                            "Events use the dedicated event row"
+                            stringResource(R.string.compose_calendar_second_row_dedicated)
                         },
+                        leadingIcon = Icons.Rounded.ViewAgenda,
                         onClick = onOpenGlance
                     )
                 }
             }
             item {
-                SettingsGroupCard(title = "Filters & display") {
+                SettingsGroupCard(title = stringResource(R.string.compose_calendar_group_filters)) {
                     SettingSwitchRow(
-                        title = "Show all-day events",
+                        title = stringResource(R.string.compose_calendar_all_day),
+                        leadingIcon = Icons.Rounded.Today,
                         checked = settings.calendarAllDay,
                         onCheckedChange = onToggleAllDay
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show declined events",
+                        title = stringResource(R.string.compose_calendar_declined),
+                        leadingIcon = Icons.Rounded.EventBusy,
                         checked = settings.showDeclinedEvents,
                         onCheckedChange = onToggleDeclined
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show invited events",
+                        title = stringResource(R.string.compose_calendar_invited),
+                        leadingIcon = Icons.Rounded.MailOutline,
                         checked = settings.showInvitedEvents,
                         onCheckedChange = onToggleInvited
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show accepted events",
+                        title = stringResource(R.string.compose_calendar_accepted),
+                        leadingIcon = Icons.Rounded.CheckCircle,
                         checked = settings.showAcceptedEvents,
                         onCheckedChange = onToggleAccepted
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show only busy events",
+                        title = stringResource(R.string.compose_calendar_only_busy),
+                        leadingIcon = Icons.Rounded.WorkOutline,
                         checked = settings.showOnlyBusyEvents,
                         onCheckedChange = onToggleOnlyBusy
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show time remaining",
+                        title = stringResource(R.string.compose_calendar_diff_time),
+                        leadingIcon = Icons.Rounded.HourglassTop,
                         checked = settings.showDiffTime,
                         onCheckedChange = onToggleDiffTime
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Allow multi-line event title",
+                        title = stringResource(R.string.compose_calendar_multiline),
+                        leadingIcon = Icons.Rounded.ShortText,
                         checked = settings.showNextEventOnMultipleLines,
                         onCheckedChange = onToggleMultiLine
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Show event paging arrows",
+                        title = stringResource(R.string.compose_calendar_paging_arrows),
+                        leadingIcon = Icons.Rounded.SwapHoriz,
                         checked = settings.showNextEvent,
                         onCheckedChange = onTogglePagingArrows
                     )
                 }
             }
             item {
-                SettingsGroupCard(title = "Event tap behavior") {
+                SettingsGroupCard(title = stringResource(R.string.compose_calendar_group_tap)) {
                     SettingSwitchRow(
-                        title = "Open event details on tap",
-                        subtitle = "Single owner for calendar event click action (off = open calendar day)",
+                        title = stringResource(R.string.compose_calendar_open_details),
+                        subtitle = stringResource(R.string.compose_calendar_open_details_subtitle),
+                        leadingIcon = Icons.Rounded.TouchApp,
                         checked = settings.openEventDetails,
                         onCheckedChange = onToggleOpenEventDetails
                     )
@@ -306,18 +380,20 @@ fun WeatherScreen(
     if (showSwitchToAutoDialog) {
         AlertDialog(
             onDismissRequest = { showSwitchToAutoDialog = false },
-            title = { Text("Switch to automatic location?") },
-            text = { Text("This clears the selected manual city (${settings.customLocationAdd}) and resumes device location checks.") },
+            title = { Text(stringResource(R.string.compose_weather_switch_auto_title)) },
+            text = { Text(stringResource(R.string.compose_weather_switch_auto_message, settings.customLocationAdd)) },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         showSwitchToAutoDialog = false
                         onClearManualLocation()
                     }
-                ) { Text("Switch to auto") }
+                ) { Text(stringResource(R.string.compose_weather_switch_auto_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSwitchToAutoDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showSwitchToAutoDialog = false }) {
+                    Text(stringResource(R.string.compose_action_cancel))
+                }
             }
         )
     }
@@ -326,9 +402,14 @@ fun WeatherScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Weather") },
+                title = { Text(stringResource(R.string.compose_home_weather_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -345,7 +426,7 @@ fun WeatherScreen(
             if (settings.weatherProviderError.isNotBlank()) {
                 item {
                     StatusBanner(
-                        title = "Weather provider error",
+                        title = stringResource(R.string.compose_weather_provider_error_title),
                         message = settings.weatherProviderError,
                         severity = StatusBannerSeverity.ERROR
                     )
@@ -354,7 +435,7 @@ fun WeatherScreen(
             if (settings.weatherProviderLocationError.isNotBlank()) {
                 item {
                     StatusBanner(
-                        title = "Location error",
+                        title = stringResource(R.string.compose_weather_location_error_title),
                         message = settings.weatherProviderLocationError,
                         severity = StatusBannerSeverity.WARNING
                     )
@@ -363,39 +444,42 @@ fun WeatherScreen(
             if (!settings.isManualLocation && !hasLocationPermission) {
                 item {
                     StatusBanner(
-                        title = "Location permission needed",
-                        message = "Grant location permission for automatic weather, or pick a manual city.",
+                        title = stringResource(R.string.compose_weather_perm_title),
+                        message = stringResource(R.string.compose_weather_perm_message),
                         severity = StatusBannerSeverity.WARNING,
-                        primaryActionLabel = "Allow",
+                        primaryActionLabel = stringResource(R.string.compose_action_allow_location),
                         onPrimaryAction = onRequestLocationPermission,
-                        secondaryActionLabel = "Pick city",
+                        secondaryActionLabel = stringResource(R.string.compose_weather_pick_city),
                         onSecondaryAction = onOpenLocationPicker
                     )
                 }
             }
 
             item {
-                SettingsGroupCard(title = "Weather & location") {
+                SettingsGroupCard(title = stringResource(R.string.compose_weather_group_location)) {
                     SettingSwitchRow(
-                        title = "Show weather",
+                        title = stringResource(R.string.compose_weather_show),
+                        leadingIcon = Icons.Rounded.WbSunny,
                         checked = settings.showWeather,
                         onCheckedChange = onToggleWeather
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Location",
+                        title = stringResource(R.string.compose_weather_location),
                         subtitle = if (settings.isManualLocation) {
-                            "Manual · ${settings.customLocationAdd}"
+                            stringResource(R.string.compose_home_weather_manual, settings.customLocationAdd)
                         } else {
-                            "Automatic location"
+                            stringResource(R.string.compose_home_weather_auto)
                         },
+                        leadingIcon = Icons.Rounded.LocationOn,
                         onClick = onOpenLocationPicker
                     )
                     if (settings.isManualLocation) {
                         SettingsGroupDivider()
                         SettingNavRow(
-                            title = "Use automatic location",
-                            subtitle = "Clears manual city and resumes GPS/network checks",
+                            title = stringResource(R.string.compose_weather_use_auto),
+                            subtitle = stringResource(R.string.compose_weather_use_auto_subtitle),
+                            leadingIcon = Icons.Rounded.MyLocation,
                             onClick = { showSwitchToAutoDialog = true }
                         )
                     }
@@ -403,7 +487,7 @@ fun WeatherScreen(
             }
 
             item {
-                SettingsGroupCard(title = "QWeather credentials") {
+                SettingsGroupCard(title = stringResource(R.string.compose_weather_group_qweather)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -417,44 +501,53 @@ fun WeatherScreen(
                         ) {
                             Text(
                                 text = when {
-                                    draft.clearApiKey -> "Stored API key will be cleared on Save"
-                                    settings.hasQWeatherApiKey -> "API key configured (leave blank to keep)"
-                                    else -> "API key not set"
+                                    draft.clearApiKey -> stringResource(R.string.compose_weather_key_will_clear)
+                                    settings.hasQWeatherApiKey -> stringResource(R.string.compose_weather_key_configured)
+                                    else -> stringResource(R.string.compose_weather_key_not_set)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
                             if (settings.hasQWeatherApiKey && !draft.clearApiKey) {
-                                TextButton(onClick = onMarkClearApiKey) {
-                                    Text("Clear key")
+                                OutlinedButton(onClick = onMarkClearApiKey) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.compose_weather_clear_key))
                                 }
                             }
                         }
                         OutlinedTextField(
                             value = draft.host,
                             onValueChange = onUpdateHost,
-                            label = { Text("API Host") },
+                            label = { Text(stringResource(R.string.compose_weather_host_label)) },
+                            leadingIcon = { Icon(Icons.Rounded.Public, contentDescription = null) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = draft.apiKey,
                             onValueChange = onUpdateApiKey,
-                            label = { Text("New API Key (in-memory until Save)") },
+                            label = { Text(stringResource(R.string.compose_weather_key_label)) },
+                            leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth()
                         )
                         SettingSwitchRow(
-                            title = "Android app restriction",
-                            subtitle = "Send package & signing cert headers",
+                            title = stringResource(R.string.compose_weather_android_restriction),
+                            subtitle = stringResource(R.string.compose_weather_android_restriction_subtitle),
+                            leadingIcon = Icons.Rounded.Security,
                             checked = draft.androidRestriction,
                             onCheckedChange = onUpdateAndroidRestriction
                         )
                         if (draft.testMessage != null) {
                             StatusBanner(
-                                title = "Tested input",
+                                title = stringResource(R.string.compose_weather_tested_input),
                                 message = draft.testMessage,
                                 severity = if (draft.testSuccess == true) {
                                     StatusBannerSeverity.INFO
@@ -474,7 +567,19 @@ fun WeatherScreen(
                                     .weight(1f)
                                     .defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
                             ) {
-                                Text(if (draft.isTesting) "Testing…" else "Test connection")
+                                Icon(
+                                    imageVector = Icons.Rounded.NetworkCheck,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (draft.isTesting) {
+                                        stringResource(R.string.compose_weather_testing)
+                                    } else {
+                                        stringResource(R.string.compose_weather_test_connection)
+                                    }
+                                )
                             }
                             Button(
                                 onClick = onSaveCredentials,
@@ -483,7 +588,19 @@ fun WeatherScreen(
                                     .weight(1f)
                                     .defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
                             ) {
-                                Text(if (draft.isSaving) "Saving…" else "Save")
+                                Icon(
+                                    imageVector = Icons.Rounded.Save,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (draft.isSaving) {
+                                        stringResource(R.string.compose_action_saving)
+                                    } else {
+                                        stringResource(R.string.compose_action_save)
+                                    }
+                                )
                             }
                         }
                     }
@@ -491,28 +608,35 @@ fun WeatherScreen(
             }
 
             item {
-                SettingsGroupCard(title = "Units, refresh & icons") {
+                SettingsGroupCard(title = stringResource(R.string.compose_weather_group_units)) {
                     SegmentedChoiceRow(
-                        title = "Temperature unit",
+                        title = stringResource(R.string.compose_weather_temp_unit),
                         options = listOf("C" to "°C", "F" to "°F"),
                         selected = settings.weatherTempUnit,
                         onSelect = onSelectTempUnit
                     )
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
-                        title = "Check interval (3h forecast cache reused)",
-                        options = listOf(0 to "30m", 1 to "1h", 2 to "3h", 3 to "6h", 4 to "12h", 5 to "24h"),
+                        title = stringResource(R.string.compose_weather_refresh_interval),
+                        options = listOf(
+                            0 to stringResource(R.string.compose_calendar_window_30m),
+                            1 to stringResource(R.string.compose_calendar_window_1h),
+                            2 to stringResource(R.string.compose_calendar_window_3h),
+                            3 to stringResource(R.string.compose_calendar_window_6h),
+                            4 to stringResource(R.string.compose_calendar_window_12h),
+                            5 to stringResource(R.string.compose_weather_interval_24h)
+                        ),
                         selected = settings.weatherRefreshPeriod.coerceIn(0, 5),
                         onSelect = onSelectRefreshPeriod
                     )
                     SettingsGroupDivider()
                     SegmentedChoiceRow(
-                        title = "Weather icon pack",
+                        title = stringResource(R.string.compose_weather_icon_pack),
                         options = listOf(
-                            Constants.WeatherIconPack.DEFAULT.rawValue to "Default",
-                            Constants.WeatherIconPack.MINIMAL.rawValue to "Minimal",
-                            Constants.WeatherIconPack.COOL.rawValue to "Cool",
-                            Constants.WeatherIconPack.GOOGLE_NEWS.rawValue to "Google News"
+                            Constants.WeatherIconPack.DEFAULT.rawValue to stringResource(R.string.compose_weather_pack_default),
+                            Constants.WeatherIconPack.MINIMAL.rawValue to stringResource(R.string.compose_weather_pack_minimal),
+                            Constants.WeatherIconPack.COOL.rawValue to stringResource(R.string.compose_weather_pack_cool),
+                            Constants.WeatherIconPack.GOOGLE_NEWS.rawValue to stringResource(R.string.compose_weather_pack_google_news)
                         ),
                         selected = settings.weatherIconPack.coerceIn(0, 3),
                         onSelect = onSelectIconPack
@@ -528,7 +652,11 @@ fun WeatherScreen(
 fun GlanceScreen(
     settings: SettingsSnapshot,
     orderedProviders: List<Constants.GlanceProviderId>,
+    hasNotificationAccess: Boolean,
+    hasActivityRecognitionPermission: Boolean,
     onBack: () -> Unit,
+    onOpenNotificationAccessSettings: () -> Unit,
+    onRequestActivityRecognitionPermission: () -> Unit,
     onMoveUp: (Constants.GlanceProviderId) -> Unit,
     onMoveDown: (Constants.GlanceProviderId) -> Unit,
     onToggleShowEventsAsGlance: (Boolean) -> Unit,
@@ -548,9 +676,14 @@ fun GlanceScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Second Row") },
+                title = { Text(stringResource(R.string.compose_home_second_row_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.compose_nav_back)
+                        )
+                    }
                 }
             )
         }
@@ -564,64 +697,95 @@ fun GlanceScreen(
             contentPadding = PaddingValues(AnotherWidgetTokens.HorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(AnotherWidgetTokens.SectionSpacing)
         ) {
+            if (!hasNotificationAccess) {
+                item {
+                    StatusBanner(
+                        title = stringResource(R.string.compose_glance_notification_perm_title),
+                        message = stringResource(R.string.compose_glance_notification_perm_message),
+                        severity = StatusBannerSeverity.WARNING,
+                        primaryActionLabel = stringResource(R.string.compose_action_open_notification_access),
+                        onPrimaryAction = onOpenNotificationAccessSettings
+                    )
+                }
+            }
+
+            if (settings.showDailySteps && !hasActivityRecognitionPermission) {
+                item {
+                    StatusBanner(
+                        title = stringResource(R.string.compose_glance_activity_perm_title),
+                        message = stringResource(R.string.compose_glance_activity_perm_message),
+                        severity = StatusBannerSeverity.WARNING,
+                        primaryActionLabel = stringResource(R.string.compose_action_grant_permission),
+                        onPrimaryAction = onRequestActivityRecognitionPermission
+                    )
+                }
+            }
+
             item {
                 StatusBanner(
-                    title = "Priority order",
-                    message = "Dedicated calendar event takes precedence when active unless routed to Second Row. First available candidate from top to bottom is displayed.",
+                    title = stringResource(R.string.compose_glance_priority_title),
+                    message = stringResource(R.string.compose_glance_priority_message),
                     severity = StatusBannerSeverity.INFO
                 )
             }
 
             item {
-                SettingsGroupCard(title = "Candidate toggles") {
+                SettingsGroupCard(title = stringResource(R.string.compose_glance_group_toggles)) {
                     SettingSwitchRow(
-                        title = "Calendar events in Second Row",
+                        title = stringResource(R.string.compose_glance_events_in_second_row),
+                        leadingIcon = Icons.Rounded.Event,
                         checked = settings.showEventsAsGlanceProvider,
                         onCheckedChange = onToggleShowEventsAsGlance
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Playing media",
+                        title = stringResource(R.string.compose_glance_playing_media),
+                        leadingIcon = Icons.Rounded.MusicNote,
                         checked = settings.showMusic,
                         onCheckedChange = onToggleMusic,
                         onRowClick = onOpenMusicFilter
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Notifications",
+                        title = stringResource(R.string.compose_glance_notifications),
+                        leadingIcon = Icons.Rounded.Notifications,
                         checked = settings.showNotifications,
                         onCheckedChange = onToggleNotifications,
                         onRowClick = onOpenNotificationsFilter
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Next alarm",
+                        title = stringResource(R.string.compose_glance_next_alarm),
+                        leadingIcon = Icons.Rounded.Alarm,
                         checked = settings.showNextAlarm,
                         onCheckedChange = onToggleNextAlarm
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Battery & charging",
+                        title = stringResource(R.string.compose_glance_battery),
+                        leadingIcon = Icons.Rounded.BatteryChargingFull,
                         checked = settings.showBatteryCharging,
                         onCheckedChange = onToggleBattery
                     )
                     SettingsGroupDivider()
                     SettingSwitchRow(
-                        title = "Greetings",
+                        title = stringResource(R.string.compose_glance_greetings),
+                        leadingIcon = Icons.Rounded.WavingHand,
                         checked = settings.showGreetings,
                         onCheckedChange = onToggleGreetings
                     )
                     SettingsGroupDivider()
                     SettingNavRow(
-                        title = "Media info format",
-                        subtitle = "Customize title, artist & album template",
+                        title = stringResource(R.string.compose_glance_media_format),
+                        subtitle = stringResource(R.string.compose_glance_media_format_subtitle),
+                        leadingIcon = Icons.Rounded.ShortText,
                         onClick = onOpenMediaFormat
                     )
                 }
             }
 
             item {
-                SettingsGroupCard(title = "Custom notes") {
+                SettingsGroupCard(title = stringResource(R.string.compose_glance_custom_notes)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -631,14 +795,21 @@ fun GlanceScreen(
                         OutlinedTextField(
                             value = notesDraft,
                             onValueChange = { notesDraft = it },
-                            label = { Text("Custom note text") },
+                            label = { Text(stringResource(R.string.compose_glance_note_label)) },
+                            leadingIcon = { Icon(Icons.Rounded.EditNote, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth()
                         )
                         FilledTonalButton(
                             onClick = { onUpdateCustomNotes(notesDraft) },
                             modifier = Modifier.defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
                         ) {
-                            Text("Save note")
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.compose_glance_save_note))
                         }
                     }
                 }
@@ -651,24 +822,37 @@ fun GlanceScreen(
                             .fillMaxWidth()
                             .padding(horizontal = AnotherWidgetTokens.HorizontalPadding, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Icon(
+                            imageVector = providerIcon(provider),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         Text(
-                            text = "${index + 1}. ${providerLabel(provider)}",
+                            text = "${index + 1}. ${stringResource(providerLabelRes(provider))}",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
+                            FilledTonalIconButton(
                                 onClick = { onMoveUp(provider) },
-                                enabled = index > 0,
-                                modifier = Modifier.defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
-                            ) { Text("Up") }
-                            TextButton(
+                                enabled = index > 0
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = stringResource(R.string.compose_action_move_up)
+                                )
+                            }
+                            FilledTonalIconButton(
                                 onClick = { onMoveDown(provider) },
-                                enabled = index < orderedProviders.lastIndex,
-                                modifier = Modifier.defaultMinSize(minHeight = AnotherWidgetTokens.MinTouchTarget)
-                            ) { Text("Down") }
+                                enabled = index < orderedProviders.lastIndex
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = stringResource(R.string.compose_action_move_down)
+                                )
+                            }
                         }
                     }
                 }
@@ -677,13 +861,24 @@ fun GlanceScreen(
     }
 }
 
-private fun providerLabel(id: Constants.GlanceProviderId): String = when (id) {
-    Constants.GlanceProviderId.PLAYING_SONG -> "Playing Media"
-    Constants.GlanceProviderId.NEXT_CLOCK_ALARM -> "Next Alarm"
-    Constants.GlanceProviderId.BATTERY_LEVEL_LOW -> "Battery & Charging"
-    Constants.GlanceProviderId.CUSTOM_INFO -> "Custom Notes"
-    Constants.GlanceProviderId.GOOGLE_FIT_STEPS -> "Daily Steps"
-    Constants.GlanceProviderId.NOTIFICATIONS -> "Notifications"
-    Constants.GlanceProviderId.GREETINGS -> "Greetings"
-    Constants.GlanceProviderId.EVENTS -> "Calendar Events"
+private fun providerLabelRes(id: Constants.GlanceProviderId): Int = when (id) {
+    Constants.GlanceProviderId.PLAYING_SONG -> R.string.compose_glance_playing_media
+    Constants.GlanceProviderId.NEXT_CLOCK_ALARM -> R.string.compose_glance_next_alarm
+    Constants.GlanceProviderId.BATTERY_LEVEL_LOW -> R.string.compose_glance_battery
+    Constants.GlanceProviderId.CUSTOM_INFO -> R.string.compose_glance_custom_notes
+    Constants.GlanceProviderId.GOOGLE_FIT_STEPS -> R.string.compose_glance_steps
+    Constants.GlanceProviderId.NOTIFICATIONS -> R.string.compose_glance_notifications
+    Constants.GlanceProviderId.GREETINGS -> R.string.compose_glance_greetings
+    Constants.GlanceProviderId.EVENTS -> R.string.compose_calendar_group_events
+}
+
+private fun providerIcon(id: Constants.GlanceProviderId): ImageVector = when (id) {
+    Constants.GlanceProviderId.PLAYING_SONG -> Icons.Rounded.MusicNote
+    Constants.GlanceProviderId.NEXT_CLOCK_ALARM -> Icons.Rounded.Alarm
+    Constants.GlanceProviderId.BATTERY_LEVEL_LOW -> Icons.Rounded.BatteryChargingFull
+    Constants.GlanceProviderId.CUSTOM_INFO -> Icons.Rounded.EditNote
+    Constants.GlanceProviderId.GOOGLE_FIT_STEPS -> Icons.Rounded.DirectionsWalk
+    Constants.GlanceProviderId.NOTIFICATIONS -> Icons.Rounded.Notifications
+    Constants.GlanceProviderId.GREETINGS -> Icons.Rounded.WavingHand
+    Constants.GlanceProviderId.EVENTS -> Icons.Rounded.Event
 }
