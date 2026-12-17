@@ -25,17 +25,29 @@ object BatteryRepository {
     fun latestSnapshotOrNull(): UnifiedBatterySnapshot? = _snapshot.value
 
     /**
-     * Synchronous fast read (local phone + already-known BT cache, no BLE GATT I/O) suitable for
-     * immediate initial rendering or UI preview.
+     * Synchronous fast read (local phone + optional cached BT state without BLE GATT I/O) suitable
+     * for immediate initial rendering or UI preview. Never mutates [lastVisualSignature] or races
+     * with [refresh] (I14/I15).
      */
-    fun readFast(context: Context): UnifiedBatterySnapshot {
+    fun readFast(
+        context: Context,
+        includeBluetooth: Boolean = BatteryWidgetCoordinator.hasBluetoothDemand(context)
+    ): UnifiedBatterySnapshot {
         val now = System.currentTimeMillis()
         val phone = LocalBatteryProvider.read(context, now)
-        val bt = BluetoothBatteryProvider.readConnectedDevices(
-            context = context,
-            allowBoundedBleFallback = false,
-            nowMs = now
-        )
+        val bt = if (includeBluetooth) {
+            BluetoothBatteryProvider.readConnectedDevices(
+                context = context,
+                allowBoundedBleFallback = false,
+                nowMs = now
+            )
+        } else {
+            BluetoothBatteryProvider.ReadResult(
+                permissionGranted = BluetoothBatteryProvider.hasConnectPermission(context),
+                bluetoothEnabled = false,
+                devices = emptyList()
+            )
+        }
         val snap = UnifiedBatterySnapshot(
             phone = phone,
             peripherals = bt.devices,
@@ -43,27 +55,39 @@ object BatteryRepository {
             bluetoothEnabled = bt.bluetoothEnabled,
             generatedAtEpochMs = now
         )
-        _snapshot.value = snap
+        if (!mutex.isLocked) {
+            _snapshot.value = snap
+        }
         return snap
     }
 
     /**
      * Main-safe full refresh (local phone + Strategy A + bounded Strategy B BLE fallback on IO).
      * Returns `(snapshot, visuallyChanged)` so callers skip redundant RemoteViews IPC pushes.
+     * Callers should invoke [markRendered] only after `updateAppWidget` succeeds (I15).
      */
     suspend fun refresh(
         context: Context,
         allowBoundedBleFallback: Boolean = true,
-        forceMarkChanged: Boolean = false
+        forceMarkChanged: Boolean = false,
+        includeBluetooth: Boolean = BatteryWidgetCoordinator.hasBluetoothDemand(context)
     ): Pair<UnifiedBatterySnapshot, Boolean> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val now = System.currentTimeMillis()
             val phone = LocalBatteryProvider.read(context, now)
-            val bt = BluetoothBatteryProvider.readConnectedDevices(
-                context = context,
-                allowBoundedBleFallback = allowBoundedBleFallback,
-                nowMs = now
-            )
+            val bt = if (includeBluetooth) {
+                BluetoothBatteryProvider.readConnectedDevices(
+                    context = context,
+                    allowBoundedBleFallback = allowBoundedBleFallback,
+                    nowMs = now
+                )
+            } else {
+                BluetoothBatteryProvider.ReadResult(
+                    permissionGranted = BluetoothBatteryProvider.hasConnectPermission(context),
+                    bluetoothEnabled = false,
+                    devices = emptyList()
+                )
+            }
             val snap = UnifiedBatterySnapshot(
                 phone = phone,
                 peripherals = bt.devices,
@@ -72,10 +96,17 @@ object BatteryRepository {
                 generatedAtEpochMs = now
             )
             _snapshot.value = snap
-            val sig = snap.visualSignature(includeBluetooth = true, includeUnknownBattery = true)
+            val sig = snap.visualSignature(includeBluetooth = includeBluetooth, includeUnknownBattery = true)
             val changed = forceMarkChanged || sig != lastVisualSignature
-            lastVisualSignature = sig
             snap to changed
         }
+    }
+
+    /** Records the rendered visual signature ONLY after RemoteViews IPC succeeds (I15). */
+    fun markRendered(snapshot: UnifiedBatterySnapshot, includeBluetooth: Boolean = true) {
+        lastVisualSignature = snapshot.visualSignature(
+            includeBluetooth = includeBluetooth,
+            includeUnknownBattery = true
+        )
     }
 }

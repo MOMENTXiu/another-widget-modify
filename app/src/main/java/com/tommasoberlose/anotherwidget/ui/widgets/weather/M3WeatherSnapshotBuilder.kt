@@ -10,6 +10,7 @@ import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore
 import com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.CachedWeatherForecast
+import com.tommasoberlose.anotherwidget.helpers.LocationHelper
 import com.tommasoberlose.anotherwidget.helpers.WeatherCache
 import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
 import com.tommasoberlose.anotherwidget.network.repository.QWeatherAuth
@@ -191,10 +192,17 @@ object M3WeatherSnapshotBuilder {
 
         val conditionLabel = context.getString(conditionLabelResFor(activeIconCode))
 
-        // Authoritative Daily H/L ONLY from DailyWeatherCache matching today's local date;
-        // NEVER fake daily H/L from hourly extremes.
+        // Authoritative Daily H/L ONLY from DailyWeatherCache matching today's local date AND
+        // the same location identity as the active hourly forecast / stored query location (I07).
+        // NEVER mix City A daily H/L with City B hourly temperature or fake H/L from hourly extremes.
+        val expectedLocationKey = forecast?.normalizedRegionCacheKey?.takeIf { it.isNotBlank() }
+            ?: LocationHelper.resolveStoredQueryLocation(context)?.cacheKey.orEmpty()
         val dailyCache = DailyWeatherCache.load(context)
-        val todayDaily = DailyWeatherCache.selectToday(dailyCache, nowMs)
+        val dailyMatchesLocation = dailyCache != null && (
+            expectedLocationKey.isBlank() ||
+                dailyCache.regionCacheKey == expectedLocationKey
+            )
+        val todayDaily = if (dailyMatchesLocation) DailyWeatherCache.selectToday(dailyCache, nowMs) else null
         val highTempText = todayDaily?.let { formatTemperature(it.tempMaxC, unit) }
         val lowTempText = todayDaily?.let { formatTemperature(it.tempMinC, unit) }
 

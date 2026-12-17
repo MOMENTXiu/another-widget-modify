@@ -7,6 +7,7 @@ import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyLevel
 import com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore
 import com.tommasoberlose.anotherwidget.core.location.LocationWorkPolicy
 import com.tommasoberlose.anotherwidget.core.location.WeatherQueryLocation
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.core.weather.WeatherRefreshController
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
@@ -85,7 +86,7 @@ object LocationHelper {
         val saved = if (settingsRepo != null) {
             settingsRepo.runWriteLocked(writeAction)
         } else {
-            synchronized(writeLock) { writeAction() }
+            SettingsRepository.withPreferencesLock(writeAction)
         }
         if (saved) {
             DebugLogger.d(
@@ -113,11 +114,14 @@ object LocationHelper {
         val locked = LocationPrivacyStore.getLockedCell(context)
         if (level == LocationPrivacyLevel.CITY_ONLY) {
             val storedRegion = WeatherRegionStore.load()
-            if (storedRegion != null && storedRegion.id.isNotBlank()) {
+            val officialCenter = storedRegion?.let {
+                LocationPrivacyStore.getOfficialCityCenter(context, it.id)
+            }
+            if (storedRegion != null && officialCenter != null) {
                 return LocationPrivacyEngine.cityCenterLocation(
                     cityId = storedRegion.id,
-                    cityLatitude = storedRegion.anchorLat,
-                    cityLongitude = storedRegion.anchorLon
+                    cityLatitude = officialCenter.first,
+                    cityLongitude = officialCenter.second
                 )
             }
         }

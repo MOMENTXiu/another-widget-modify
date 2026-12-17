@@ -34,6 +34,9 @@ object LocationPrivacyStore {
     private const val KEY_LOCKED_CELL_LEVEL = "locked_cell_level"
     private const val KEY_CITY_LABEL = "city_label"
     private const val KEY_APPROXIMATE_LABEL = "approximate_label"
+    private const val KEY_OFFICIAL_CITY_ID = "official_city_id"
+    private const val KEY_OFFICIAL_CITY_LAT = "official_city_lat"
+    private const val KEY_OFFICIAL_CITY_LON = "official_city_lon"
 
     private val lock = Any()
     private val _state = MutableStateFlow(PrivacySettingsSnapshot())
@@ -74,12 +77,15 @@ object LocationPrivacyStore {
             val previous = LocationPrivacyLevel.fromStorageKey(sp.getString(KEY_PRIVACY_LEVEL, null))
             val editor = sp.edit().putString(KEY_PRIVACY_LEVEL, level.storageKey)
             if (previous != level) {
-                // Privacy level change invalidates the previously locked cell for clean cache isolation.
+                // Privacy level change invalidates the previously locked cell and official city anchor.
                 editor
                     .remove(KEY_LOCKED_CELL_ID)
                     .remove(KEY_LOCKED_CELL_LAT)
                     .remove(KEY_LOCKED_CELL_LON)
                     .remove(KEY_LOCKED_CELL_LEVEL)
+                    .remove(KEY_OFFICIAL_CITY_ID)
+                    .remove(KEY_OFFICIAL_CITY_LAT)
+                    .remove(KEY_OFFICIAL_CITY_LON)
             }
             editor.commit()
         }
@@ -157,6 +163,40 @@ object LocationPrivacyStore {
     }
 
     fun getInMemoryPreciseDisplayLabel(): String = inMemoryPreciseDisplayLabel
+
+    fun saveOfficialCityCenter(context: Context, regionId: String, cityLat: Double, cityLon: Double) {
+        if (regionId.isBlank()) return
+        synchronized(lock) {
+            prefs(context).edit()
+                .putString(KEY_OFFICIAL_CITY_ID, regionId)
+                .putString(KEY_OFFICIAL_CITY_LAT, cityLat.toString())
+                .putString(KEY_OFFICIAL_CITY_LON, cityLon.toString())
+                .commit()
+        }
+    }
+
+    /**
+     * Returns verified official QWeather city center coordinates ONLY if they were recorded
+     * from a GeoAPI lookup for [expectedRegionId] (B02 — never trusts legacy raw GPS anchors).
+     */
+    fun getOfficialCityCenter(context: Context, expectedRegionId: String): Pair<Double, Double>? = synchronized(lock) {
+        if (expectedRegionId.isBlank()) return@synchronized null
+        val sp = prefs(context)
+        val storedId = sp.getString(KEY_OFFICIAL_CITY_ID, "").orEmpty()
+        val lat = sp.getString(KEY_OFFICIAL_CITY_LAT, "")?.toDoubleOrNull()
+        val lon = sp.getString(KEY_OFFICIAL_CITY_LON, "")?.toDoubleOrNull()
+        if (storedId == expectedRegionId && lat != null && lon != null) lat to lon else null
+    }
+
+    fun clearOfficialCityCenter(context: Context) {
+        synchronized(lock) {
+            prefs(context).edit()
+                .remove(KEY_OFFICIAL_CITY_ID)
+                .remove(KEY_OFFICIAL_CITY_LAT)
+                .remove(KEY_OFFICIAL_CITY_LON)
+                .commit()
+        }
+    }
 
     fun clearDisplayLabels(context: Context) {
         synchronized(lock) {

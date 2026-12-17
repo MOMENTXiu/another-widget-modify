@@ -10,6 +10,7 @@ import com.chibatching.kotpref.Kotpref
 import com.chibatching.kotpref.blockingBulk
 import com.chibatching.kotpref.bulk
 import com.tommasoberlose.anotherwidget.core.rules.GlanceCandidateEngine
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.receivers.NotificationListener
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
@@ -70,29 +71,33 @@ object MediaPlayerHelper {
                     if (isPlaying) {
                         isSomeonePlaying = true
                         if (metadata != null) {
-                            Preferences.bulk {
-                                ignoreExceptions {
-                                    mediaPlayerTitle =
-                                        metadata.getText(MediaMetadata.METADATA_KEY_TITLE)
-                                            ?.toString()
-                                            ?: ""
-                                }
-                                ignoreExceptions {
-                                    mediaPlayerArtist =
-                                        metadata.getText(MediaMetadata.METADATA_KEY_ARTIST)
-                                            ?.toString()
-                                            ?: ""
-                                }
-                                ignoreExceptions {
-                                    mediaPlayerAlbum =
-                                        metadata.getText(MediaMetadata.METADATA_KEY_ALBUM)
-                                            ?.toString()
-                                            ?: ""
+                            SettingsRepository.withPreferencesLock {
+                                Preferences.bulk {
+                                    ignoreExceptions {
+                                        mediaPlayerTitle =
+                                            metadata.getText(MediaMetadata.METADATA_KEY_TITLE)
+                                                ?.toString()
+                                                ?: ""
+                                    }
+                                    ignoreExceptions {
+                                        mediaPlayerArtist =
+                                            metadata.getText(MediaMetadata.METADATA_KEY_ARTIST)
+                                                ?.toString()
+                                                ?: ""
+                                    }
+                                    ignoreExceptions {
+                                        mediaPlayerAlbum =
+                                            metadata.getText(MediaMetadata.METADATA_KEY_ALBUM)
+                                                ?.toString()
+                                                ?: ""
+                                    }
                                 }
                             }
                         }
 
-                        Preferences.mediaPlayerPackage = mc.packageName
+                        SettingsRepository.withPreferencesLock {
+                            Preferences.mediaPlayerPackage = mc.packageName
+                        }
                     }
                 }
 
@@ -111,11 +116,13 @@ object MediaPlayerHelper {
 
     private fun removeMediaInfo(context: Context) {
         Kotpref.init(context)
-        Preferences.blockingBulk {
-            remove(Preferences::mediaPlayerTitle)
-            remove(Preferences::mediaPlayerArtist)
-            remove(Preferences::mediaPlayerAlbum)
-            remove(Preferences::mediaPlayerPackage)
+        SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                remove(Preferences::mediaPlayerTitle)
+                remove(Preferences::mediaPlayerArtist)
+                remove(Preferences::mediaPlayerAlbum)
+                remove(Preferences::mediaPlayerPackage)
+            }
         }
     }
 

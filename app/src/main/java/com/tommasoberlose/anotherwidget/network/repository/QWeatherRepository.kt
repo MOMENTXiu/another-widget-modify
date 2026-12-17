@@ -114,18 +114,22 @@ class QWeatherRepository(
     /**
      * Network Trust Boundary: GeoAPI city lookup accepts ONLY a privacy-processed
      * [WeatherQueryLocation] — never raw device GPS coordinates.
+     * QWeather GeoAPI `/geo/v2/city/lookup` requires `lon,lat` order (B03).
      */
     suspend fun geoLookup(location: WeatherQueryLocation) = apiServiceQWeather.geoLookup(
-        coordinate(location.latitude) + "," + coordinate(location.longitude),
+        formatGeoLookupLocation(location.latitude, location.longitude),
         apiKey,
         QWeatherAndroidRestriction.headers(context, androidRestriction)
     )
 
-    // The API accepts at most two decimals, and the value goes in the URL path, so the locale must
-    // not be allowed to introduce a decimal comma.
-    private fun coordinate(value: Double): String = String.format(Locale.US, "%.2f", value)
-
     companion object {
+        // The API accepts at most two decimals, and the value goes in the URL path, so the locale must
+        // not be allowed to introduce a decimal comma.
+        internal fun coordinate(value: Double): String = String.format(Locale.US, "%.2f", value)
+
+        internal fun formatGeoLookupLocation(latitude: Double, longitude: Double): String =
+            "${coordinate(longitude)},${coordinate(latitude)}"
+
         private fun getRetrofit(baseUrl: String): Retrofit {
             return Retrofit.Builder()
                 .baseUrl(baseUrl)

@@ -57,6 +57,16 @@ object BatteryWidgetCoordinator {
 
     fun hasActiveBatteryWidgets(context: Context): Boolean = getBatteryWidgetIds(context).isNotEmpty()
 
+    /** True if at least one active Battery Widget has Bluetooth peripheral display enabled (I14). */
+    fun hasBluetoothDemand(context: Context): Boolean {
+        val appContext = context.applicationContext
+        val ids = getBatteryWidgetIds(appContext)
+        if (ids.isEmpty()) return false
+        return ids.any { id ->
+            com.tommasoberlose.anotherwidget.ui.widgets.battery.BatteryWidgetPrefs.load(appContext, id).showBluetoothDevices
+        }
+    }
+
     fun ensureActive(context: Context) {
         val appContext = context.applicationContext
         if (!hasActiveBatteryWidgets(appContext)) {
@@ -252,7 +262,9 @@ class BatteryBluetoothReceiver : BroadcastReceiver() {
             BluetoothDevice.ACTION_ALIAS_CHANGED,
             BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                 BatteryWidgetCoordinator.ensureActive(appContext)
-                BatteryReconcileWorker.enqueueImmediate(appContext, allowBle = true, reason = "bt_acl_event")
+                if (BatteryWidgetCoordinator.hasBluetoothDemand(appContext)) {
+                    BatteryReconcileWorker.enqueueImmediate(appContext, allowBle = true, reason = "bt_acl_event")
+                }
             }
 
             Intent.ACTION_BOOT_COMPLETED,
@@ -277,7 +289,7 @@ class BatteryChargingJobService : JobService() {
             return false
         }
         BatteryProcessMonitor.register(appContext)
-        BatteryRepository.readFast(appContext)
+        BatteryRepository.readFast(appContext, includeBluetooth = false)
         BatteryWidgetCoordinator.broadcastWidgetRedraw(appContext, "charging_job_${params.jobId}")
         schedule(appContext)
         return false
@@ -289,19 +301,29 @@ class BatteryChargingJobService : JobService() {
         private const val JOB_ID_CHARGING = 1106
         private const val JOB_ID_NOT_CHARGING = 1107
 
+        /**
+         * Pure scheduling rule (B04): `JobInfo.Builder.setRequiresCharging(false)` removes the
+         * charging constraint rather than requiring unplugged, so ONLY schedule a charging-edge
+         * job when currently unplugged. Unplug transitions are handled by [BatteryProcessMonitor]
+         * and bounded periodic reconciliation.
+         */
+        internal fun shouldScheduleChargingJob(isCurrentlyCharging: Boolean): Boolean = !isCurrentlyCharging
+
         fun schedule(context: Context) {
             val appContext = context.applicationContext
             val scheduler = appContext.getSystemService(JobScheduler::class.java) ?: return
-            val component = ComponentName(appContext, BatteryChargingJobService::class.java)
+            // Always cancel legacy 1107 so it can never self-rearm while plugged in (B04).
+            scheduler.cancel(JOB_ID_NOT_CHARGING)
+
             val isCurrentlyCharging = LocalBatteryProvider.read(appContext).isCharging == true
+            if (!shouldScheduleChargingJob(isCurrentlyCharging)) {
+                scheduler.cancel(JOB_ID_CHARGING)
+                return
+            }
 
-            // Schedule the opposite transition so we fire once on the next plug/unplug edge.
-            val targetId = if (isCurrentlyCharging) JOB_ID_NOT_CHARGING else JOB_ID_CHARGING
-            val otherId = if (isCurrentlyCharging) JOB_ID_CHARGING else JOB_ID_NOT_CHARGING
-            scheduler.cancel(otherId)
-
-            val job = JobInfo.Builder(targetId, component)
-                .setRequiresCharging(!isCurrentlyCharging)
+            val component = ComponentName(appContext, BatteryChargingJobService::class.java)
+            val job = JobInfo.Builder(JOB_ID_CHARGING, component)
+                .setRequiresCharging(true)
                 .setPersisted(true)
                 .build()
             runCatching { scheduler.schedule(job) }

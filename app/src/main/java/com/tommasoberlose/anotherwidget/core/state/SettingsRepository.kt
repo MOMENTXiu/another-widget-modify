@@ -358,7 +358,7 @@ class SettingsRepository(
     private val store: SettingsStore = KotprefSettingsStore(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
-    private val writeLock = ReentrantLock()
+    private val writeLock = sharedWriteLock
     private val _settings = MutableStateFlow(store.readSnapshot())
     val settings: StateFlow<SettingsSnapshot> = _settings.asStateFlow()
 
@@ -453,9 +453,16 @@ class SettingsRepository(
     }
 
     companion object {
+        private val sharedWriteLock = ReentrantLock()
         private val sharedGeneration = AtomicLong(0L)
         private val _generationFlow = MutableStateFlow(0L)
         val generationFlow: StateFlow<Long> = _generationFlow.asStateFlow()
+
+        /**
+         * Process-wide lock serializing all Kotpref `Preferences.bulk`/`blockingBulk` writes
+         * so concurrent writers never clobber Kotpref's shared `beginBulkEdit()` editor state.
+         */
+        fun <T> withPreferencesLock(block: () -> T): T = sharedWriteLock.withLock(block)
 
         fun currentGeneration(): Long = sharedGeneration.get()
 

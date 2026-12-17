@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.tommasoberlose.anotherwidget.R
@@ -94,76 +95,99 @@ object BluetoothBatteryProvider {
     ): ReadResult {
         val appContext = context.applicationContext
         if (!hasConnectPermission(appContext)) {
+            clearCachedPeripherals()
             return ReadResult(permissionGranted = false, bluetoothEnabled = false, devices = emptyList())
         }
 
         val btManager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = btManager?.adapter
-        if (adapter == null || !adapter.isEnabled) {
+        val enabled = try {
+            adapter != null && adapter.isEnabled
+        } catch (_: SecurityException) {
+            clearCachedPeripherals()
+            return ReadResult(permissionGranted = false, bluetoothEnabled = false, devices = emptyList())
+        }
+        if (!enabled || adapter == null || btManager == null) {
             return ReadResult(permissionGranted = true, bluetoothEnabled = false, devices = emptyList())
         }
 
-        val connectedDevices = enumerateConnectedDevices(
-            context = appContext,
-            btManager = btManager,
-            adapter = adapter,
-            allowBlockingProxyLookup = allowBoundedBleFallback
-        )
+        val connectedDevices = try {
+            enumerateConnectedDevices(
+                context = appContext,
+                btManager = btManager,
+                adapter = adapter,
+                allowBlockingProxyLookup = allowBoundedBleFallback
+            )
+        } catch (_: SecurityException) {
+            clearCachedPeripherals()
+            return ReadResult(permissionGranted = false, bluetoothEnabled = false, devices = emptyList())
+        }
         if (connectedDevices.isEmpty()) {
             return ReadResult(permissionGranted = true, bluetoothEnabled = true, devices = emptyList())
         }
 
-        val results = connectedDevices.map { device ->
-            val key = BatteryDomainRules.ephemeralKeyForAddress(device.address)
-            val displayName = device.alias?.trim()?.takeIf { it.isNotEmpty() }
-                ?: device.name?.trim()?.takeIf { it.isNotEmpty() }
-                ?: appContext.getString(R.string.m3_battery_unknown_device)
-            val btClass = device.bluetoothClass
-            val deviceType = BatteryDomainRules.classifyDeviceType(
-                majorDeviceClass = btClass?.majorDeviceClass ?: -1,
-                deviceClass = btClass?.deviceClass ?: -1,
-                displayNameHint = displayName
-            )
+        val results = try {
+            connectedDevices.map { device ->
+                val key = BatteryDomainRules.ephemeralKeyForAddress(device.address)
+                val displayName = device.alias?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: device.name?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: appContext.getString(R.string.m3_battery_unknown_device)
+                val btClass = device.bluetoothClass
+                val deviceType = BatteryDomainRules.classifyDeviceType(
+                    majorDeviceClass = btClass?.majorDeviceClass ?: -1,
+                    deviceClass = btClass?.deviceClass ?: -1,
+                    displayNameHint = displayName
+                )
 
-            // Priority 1A: OS cached getBatteryLevel() (verified 0ms on Android 17 targetSdk 37).
-            var level: Int? = readSystemCachedBatteryLevel(device)
-            var source = if (level != null) BatteryDataSource.BT_SYSTEM_CACHE else BatteryDataSource.CONNECTED_NO_BATTERY
+                // Priority 1A: OS cached getBatteryLevel() (verified 0ms on Android 17 targetSdk 37).
+                var level: Int? = readSystemCachedBatteryLevel(device)
+                var source = if (level != null) BatteryDataSource.BT_SYSTEM_CACHE else BatteryDataSource.CONNECTED_NO_BATTERY
 
-            // Priority 1B: Passive broadcast / HFP vendor event cache.
-            if (level == null) {
-                val cached = passiveCache[key]
-                if (cached != null && nowMs - cached.updatedAtMs <= PASSIVE_CACHE_STALE_MS) {
-                    level = cached.percent
-                    source = cached.source
-                }
-            }
-
-            // Priority 2: Bounded on-demand BLE GATT 0x180F/0x2A19 ONLY when LE transport is active.
-            if (level == null && allowBoundedBleFallback && isLeConnected(device)) {
-                val lastProbe = lastBleProbeAt[key] ?: 0L
-                if (nowMs - lastProbe >= BLE_READ_COOLDOWN_MS) {
-                    lastBleProbeAt[key] = nowMs
-                    val blePct = readBleBatteryBounded(appContext, device)
-                    if (blePct != null) {
-                        level = blePct
-                        source = BatteryDataSource.BT_BLE_GATT_BAS
-                        passiveCache[key] = CachedBtLevel(blePct, source, nowMs)
+                // Priority 1B: Passive broadcast / HFP vendor event cache.
+                if (level == null) {
+                    val cached = passiveCache[key]
+                    if (cached != null) {
+                        if (nowMs - cached.updatedAtMs <= PASSIVE_CACHE_STALE_MS) {
+                            level = cached.percent
+                            source = cached.source
+                        } else {
+                            // I14: evict stale BLE/passive cache so bounded re-probe can refresh it.
+                            passiveCache.remove(key)
+                            lastBleProbeAt.remove(key)
+                        }
                     }
                 }
-            }
 
-            BatteryDeviceSnapshot(
-                ephemeralDeviceKey = key,
-                isLocalPhone = false,
-                deviceType = deviceType,
-                displayName = displayName,
-                batteryLevel = level,
-                isCharging = null,
-                isConnected = true,
-                source = source,
-                availability = if (level != null) BatteryAvailability.AVAILABLE else BatteryAvailability.UNKNOWN,
-                lastUpdatedEpochMs = nowMs
-            )
+                // Priority 2: Bounded on-demand BLE GATT 0x180F/0x2A19 ONLY when LE transport is active.
+                if (level == null && allowBoundedBleFallback && isLeConnected(device)) {
+                    val lastProbe = lastBleProbeAt[key] ?: 0L
+                    if (nowMs - lastProbe >= BLE_READ_COOLDOWN_MS) {
+                        lastBleProbeAt[key] = nowMs
+                        val blePct = readBleBatteryBounded(appContext, device)
+                        if (blePct != null) {
+                            level = blePct
+                            source = BatteryDataSource.BT_BLE_GATT_BAS
+                            passiveCache[key] = CachedBtLevel(blePct, source, nowMs)
+                        }
+                    }
+                }
+
+                BatteryDeviceSnapshot(
+                    ephemeralDeviceKey = key,
+                    isLocalPhone = false,
+                    deviceType = deviceType,
+                    displayName = displayName,
+                    batteryLevel = level,
+                    isCharging = null,
+                    isConnected = true,
+                    source = source,
+                    availability = if (level != null) BatteryAvailability.AVAILABLE else BatteryAvailability.UNKNOWN,
+                    lastUpdatedEpochMs = nowMs
+                )
+            }
+        } catch (_: SecurityException) {
+            clearCachedPeripherals()
+            return ReadResult(permissionGranted = false, bluetoothEnabled = false, devices = emptyList())
         }
 
         DebugLogger.d(
@@ -172,6 +196,14 @@ object BluetoothBatteryProvider {
         )
         return ReadResult(permissionGranted = true, bluetoothEnabled = true, devices = results)
     }
+
+    fun clearCachedPeripherals() {
+        passiveCache.clear()
+        lastBleProbeAt.clear()
+    }
+
+    private fun supportsTransportIsConnected(): Boolean =
+        Build.VERSION.SDK_INT >= 37 || Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
 
     @SuppressLint("MissingPermission")
     private fun enumerateConnectedDevices(
@@ -182,13 +214,15 @@ object BluetoothBatteryProvider {
     ): List<BluetoothDevice> {
         val byAddress = LinkedHashMap<String, BluetoothDevice>()
 
-        // 1. Public API 36/37 BluetoothDevice.isConnected(transport) across bonded devices (fast, synchronous).
-        runCatching {
-            adapter.bondedDevices.orEmpty().forEach { d ->
-                val bredr = runCatching { d.isConnected(BluetoothDevice.TRANSPORT_BREDR) }.getOrDefault(false)
-                val le = runCatching { d.isConnected(BluetoothDevice.TRANSPORT_LE) }.getOrDefault(false)
-                if (bredr || le) {
-                    byAddress[d.address] = d
+        // 1. Public API 36.1 / 37 BluetoothDevice.isConnected(transport) across bonded devices (I12).
+        if (supportsTransportIsConnected()) {
+            runCatching {
+                adapter.bondedDevices.orEmpty().forEach { d ->
+                    val bredr = runCatching { d.isConnected(BluetoothDevice.TRANSPORT_BREDR) }.getOrDefault(false)
+                    val le = runCatching { d.isConnected(BluetoothDevice.TRANSPORT_LE) }.getOrDefault(false)
+                    if (bredr || le) {
+                        synchronized(byAddress) { byAddress[d.address] = d }
+                    }
                 }
             }
         }
@@ -196,7 +230,7 @@ object BluetoothBatteryProvider {
         // 2. Synchronous GATT connected devices.
         runCatching {
             btManager.getConnectedDevices(BluetoothProfile.GATT).forEach { d ->
-                byAddress.putIfAbsent(d.address, d)
+                synchronized(byAddress) { byAddress.putIfAbsent(d.address, d) }
             }
         }
 
@@ -205,7 +239,7 @@ object BluetoothBatteryProvider {
         // main thread (would deadlock & trigger ANR). Only run on background IO threads.
         val isMainThread = Looper.myLooper() == Looper.getMainLooper()
         if (!allowBlockingProxyLookup || isMainThread) {
-            return byAddress.values.toList()
+            return synchronized(byAddress) { byAddress.values.toList() }
         }
 
         val profiles = listOf(
@@ -237,12 +271,16 @@ object BluetoothBatteryProvider {
             }
         }
 
-        return byAddress.values.toList()
+        return synchronized(byAddress) { byAddress.values.toList() }
     }
 
     @SuppressLint("MissingPermission")
     private fun isLeConnected(device: BluetoothDevice): Boolean =
-        runCatching { device.isConnected(BluetoothDevice.TRANSPORT_LE) }.getOrDefault(false)
+        if (supportsTransportIsConnected()) {
+            runCatching { device.isConnected(BluetoothDevice.TRANSPORT_LE) }.getOrDefault(false)
+        } else {
+            false
+        }
 
     private fun readSystemCachedBatteryLevel(device: BluetoothDevice): Int? = try {
         val method = BluetoothDevice::class.java.getMethod("getBatteryLevel")
@@ -264,7 +302,12 @@ object BluetoothBatteryProvider {
                     return
                 }
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    if (!gatt.discoverServices()) {
+                    val discovered = try {
+                        gatt.discoverServices()
+                    } catch (_: SecurityException) {
+                        false
+                    }
+                    if (!discovered) {
                         latch.countDown()
                     }
                 }
@@ -276,7 +319,12 @@ object BluetoothBatteryProvider {
                     return
                 }
                 val ch = gatt.getService(UUID_BATTERY_SERVICE)?.getCharacteristic(UUID_BATTERY_LEVEL)
-                if (ch == null || !gatt.readCharacteristic(ch)) {
+                val readStarted = try {
+                    ch != null && gatt.readCharacteristic(ch)
+                } catch (_: SecurityException) {
+                    false
+                }
+                if (!readStarted) {
                     latch.countDown()
                 }
             }

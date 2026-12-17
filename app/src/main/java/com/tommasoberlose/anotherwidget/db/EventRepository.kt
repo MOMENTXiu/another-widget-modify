@@ -2,6 +2,7 @@ package com.tommasoberlose.anotherwidget.db
 
 import android.content.Context
 import com.chibatching.kotpref.bulk
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.CalendarHelper.applyFilters
 import com.tommasoberlose.anotherwidget.models.Event
@@ -58,14 +59,16 @@ class EventRepository(val context: Context) {
     }
 
     fun resetNextEventData() {
-        Preferences.bulk {
-            remove(Preferences::nextEventId)
-            remove(Preferences::nextEventName)
-            remove(Preferences::nextEventStartDate)
-            remove(Preferences::nextEventAllDay)
-            remove(Preferences::nextEventLocation)
-            remove(Preferences::nextEventEndDate)
-            remove(Preferences::nextEventCalendarId)
+        SettingsRepository.withPreferencesLock {
+            Preferences.bulk {
+                remove(Preferences::nextEventId)
+                remove(Preferences::nextEventName)
+                remove(Preferences::nextEventStartDate)
+                remove(Preferences::nextEventAllDay)
+                remove(Preferences::nextEventLocation)
+                remove(Preferences::nextEventEndDate)
+                remove(Preferences::nextEventCalendarId)
+            }
         }
     }
 

@@ -65,7 +65,7 @@ object DailyWeatherCache {
     fun save(context: Context, forecast: CachedDailyForecast) = synchronized(lock) {
         DebugLogger.d(
             "DailyWeatherCache",
-            "write entries=${forecast.days.size} regionKey=${forecast.regionCacheKey}"
+            "write entries=${forecast.days.size} hasRegionKey=${forecast.regionCacheKey.isNotBlank()}"
         )
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -43,8 +43,7 @@ object WeatherRefreshController {
         if (isManualRefresh) return true
         if (forecast == null) return true
         if (expectedRegionCacheKey.isNotBlank() &&
-            forecast.regionCacheKey.isNotBlank() &&
-            forecast.regionCacheKey != expectedRegionCacheKey
+            forecast.normalizedRegionCacheKey != expectedRegionCacheKey
         ) {
             return true
         }

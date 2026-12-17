@@ -90,7 +90,15 @@ class BatteryWidgetConfigActivity : ComponentActivity() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        val manager = AppWidgetManager.getInstance(this)
+        val provider = if (appWidgetId > 0) manager.getAppWidgetInfo(appWidgetId)?.provider else null
+        val isValidProvider = intent?.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE &&
+            appWidgetId > 0 &&
+            provider != null &&
+            provider.packageName == packageName &&
+            provider.className == BatteryWidget::class.java.name
+
+        if (!isValidProvider) {
             finish()
             return
         }
@@ -112,17 +120,19 @@ class BatteryWidgetConfigActivity : ComponentActivity() {
                     onSave = { config ->
                         BatteryWidgetPrefs.save(this, appWidgetId, config)
                         BatteryWidgetCoordinator.ensureActive(this)
-                        BatteryWidget.updateSingleWidget(this, appWidgetId)
+                        val rendered = BatteryWidget.updateSingleWidget(this, appWidgetId)
                         BatteryReconcileWorker.enqueueImmediate(
                             context = this,
                             allowBle = config.showBluetoothDevices,
                             reason = "config_saved"
                         )
-                        setResult(
-                            Activity.RESULT_OK,
-                            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        )
-                        finish()
+                        if (rendered) {
+                            setResult(
+                                Activity.RESULT_OK,
+                                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                            )
+                            finish()
+                        }
                     }
                 )
             }

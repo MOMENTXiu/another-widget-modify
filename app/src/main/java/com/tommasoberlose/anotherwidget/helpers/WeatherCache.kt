@@ -3,6 +3,7 @@ package com.tommasoberlose.anotherwidget.helpers
 import android.location.Location
 import android.util.Log
 import com.google.gson.Gson
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import java.util.Calendar
@@ -26,8 +27,12 @@ data class CachedWeatherForecast(
     val latitude: Double,
     val longitude: Double,
     val hours: List<CachedWeatherHour>,
-    val regionCacheKey: String = ""
-)
+    val regionCacheKey: String? = null
+) {
+    /** Null-safe accessor for Gson-deserialized v140 legacy JSON that lacked `regionCacheKey` (B01). */
+    val normalizedRegionCacheKey: String
+        get() = regionCacheKey.orEmpty()
+}
 
 /**
  * Persists the hourly forecast so the widget can advance hour by hour without a network request.
@@ -49,17 +54,21 @@ object WeatherCache {
             return null
         }
 
+        val parsed = parseJson(raw)
+        if (parsed == null) {
+            DebugLogger.w("WeatherCache", "read empty or invalid entries")
+        } else {
+            DebugLogger.d("WeatherCache", "read entries=${parsed.hours.size} hasRegionKey=${parsed.normalizedRegionCacheKey.isNotBlank()}")
+        }
+        return parsed
+    }
+
+    internal fun parseJson(raw: String): CachedWeatherForecast? {
+        if (raw.isBlank()) return null
         return try {
             val parsed = gson.fromJson(raw, CachedWeatherForecast::class.java)
-            if (parsed == null || parsed.hours.isEmpty()) {
-                DebugLogger.w("WeatherCache", "read empty entries")
-                null
-            } else {
-                DebugLogger.d("WeatherCache", "read entries=${parsed.hours.size} regionKey=${parsed.regionCacheKey}")
-                parsed
-            }
-        } catch (ex: Exception) {
-            DebugLogger.w("WeatherCache", "read failed exception=${ex.javaClass.simpleName}", ex)
+            if (parsed == null || parsed.hours.isEmpty()) null else parsed
+        } catch (_: Exception) {
             null
         }
     }
@@ -68,9 +77,11 @@ object WeatherCache {
     fun save(forecast: CachedWeatherForecast) {
         DebugLogger.d(
             "WeatherCache",
-            "write entries=${forecast.hours.size} regionKey=${forecast.regionCacheKey}"
+            "write entries=${forecast.hours.size} hasRegionKey=${forecast.normalizedRegionCacheKey.isNotBlank()}"
         )
-        Preferences.weatherForecastCache = gson.toJson(forecast)
+        SettingsRepository.withPreferencesLock {
+            Preferences.weatherForecastCache = gson.toJson(forecast)
+        }
     }
 
     fun ageOf(forecast: CachedWeatherForecast, now: Long = System.currentTimeMillis()): Long = now - forecast.fetchedAt

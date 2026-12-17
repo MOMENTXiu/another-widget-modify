@@ -357,27 +357,37 @@ class LocationService : Service() {
                 level = privacyLevel,
                 previousCell = previousCell
             )
+            if (WeatherRefreshController.currentGeneration(context) != capturedGeneration ||
+                LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd)
+            ) {
+                return
+            }
             LocationPrivacyStore.saveLockedCell(context, LocationPrivacyEngine.toLockedCell(queryLocation))
             DebugLogger.d(
                 "LocationPrivacy",
-                "quantized ${queryLocation.safeLogSummary()} source=$source flow=$flowId"
+                "quantized level=${privacyLevel.storageKey} source=$source flow=$flowId"
             )
 
             val stored = WeatherRegionStore.load()
             val existingForecast = WeatherCache.load()
-
-            if (stored != null &&
+            val officialCityCenter = if (privacyLevel == LocationPrivacyLevel.CITY_ONLY && stored != null) {
+                LocationPrivacyStore.getOfficialCityCenter(context, stored.id)
+            } else {
+                null
+            }
+            val canReuseStoredRegion = stored != null &&
                 WeatherRegionStore.isWithinReuseRadius(stored, queryLocation.latitude, queryLocation.longitude) &&
-                (privacyLevel != LocationPrivacyLevel.CITY_ONLY || stored.id.isNotBlank())
-            ) {
-                val effectiveLocation = if (privacyLevel == LocationPrivacyLevel.CITY_ONLY && stored.id.isNotBlank()) {
-                    LocationPrivacyEngine.cityCenterLocation(stored.id, stored.anchorLat, stored.anchorLon)
+                (privacyLevel != LocationPrivacyLevel.CITY_ONLY || officialCityCenter != null)
+
+            if (canReuseStoredRegion && stored != null) {
+                val effectiveLocation = if (privacyLevel == LocationPrivacyLevel.CITY_ONLY && officialCityCenter != null) {
+                    LocationPrivacyEngine.cityCenterLocation(stored.id, officialCityCenter.first, officialCityCenter.second)
                 } else {
                     queryLocation
                 }
                 DebugLogger.d(
                     "LocalLocationChange",
-                    "region old=${stored.id} new=${stored.id} changed=false resolve=reused ${effectiveLocation.safeLogSummary()} flow=$flowId"
+                    "region old=${stored.id} new=${stored.id} changed=false resolve=reused level=${privacyLevel.storageKey} flow=$flowId"
                 )
                 if (!LocationHelper.saveAutoLocationIfUnchanged(
                         context,
@@ -391,9 +401,17 @@ class LocationService : Service() {
                 ) {
                     return
                 }
-                if (LocationWorkPolicy.shouldRefreshWeatherOnReuseShortcut(isManualRefresh, existingForecast != null)) {
+                val hasValidHourly = existingForecast != null &&
+                    WeatherCache.isFresh(existingForecast) &&
+                    existingForecast.normalizedRegionCacheKey == effectiveLocation.cacheKey
+                val needsDaily = com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry.needsDailyForecast(context) &&
+                    !com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache.isFresh(
+                        com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache.load(context),
+                        effectiveLocation.cacheKey
+                    )
+                if (needsDaily || LocationWorkPolicy.shouldRefreshWeatherOnReuseShortcut(isManualRefresh, hasValidHourly)) {
                     val reason = if (isManualRefresh) "manual_refresh" else "initial_load"
-                    DebugLogger.d("LocalWeather", "refresh requested reason=$reason flow=$flowId")
+                    DebugLogger.d("LocalWeather", "refresh requested reason=$reason needsDaily=$needsDaily flow=$flowId")
                     WeatherNetworkApi(context).updateWeather(flowId, reason = reason)
                 } else {
                     DebugLogger.d("LocalLocationChange", "weather refresh skipped reason=same_region flow=$flowId")
@@ -406,22 +424,26 @@ class LocationService : Service() {
             val newRegionId = resolved?.id.orEmpty()
             val newRegionName = resolved?.approximateName.orEmpty()
             val newCityLabel = resolved?.cityLabel.orEmpty()
+            if (WeatherRefreshController.currentGeneration(context) != capturedGeneration ||
+                LocationWorkPolicy.shouldBypassLocationService(Preferences.customLocationAdd)
+            ) {
+                return
+            }
             if (newCityLabel.isNotBlank() || newRegionName.isNotBlank()) {
                 LocationPrivacyStore.saveRegionDisplayLabels(context, newCityLabel, newRegionName)
             }
 
             // City Only mode adopts QWeather's official city center coordinates when GeoAPI succeeds;
             // if GeoAPI fails, strictly stay on the >=10 km quantized cell (never raw GPS).
-            if (privacyLevel == LocationPrivacyLevel.CITY_ONLY &&
-                resolved != null &&
-                resolved.cityLat != null &&
-                resolved.cityLon != null
-            ) {
-                queryLocation = LocationPrivacyEngine.cityCenterLocation(
-                    cityId = resolved.id,
-                    cityLatitude = resolved.cityLat,
-                    cityLongitude = resolved.cityLon
-                )
+            if (resolved != null && resolved.cityLat != null && resolved.cityLon != null) {
+                LocationPrivacyStore.saveOfficialCityCenter(context, resolved.id, resolved.cityLat, resolved.cityLon)
+                if (privacyLevel == LocationPrivacyLevel.CITY_ONLY) {
+                    queryLocation = LocationPrivacyEngine.cityCenterLocation(
+                        cityId = resolved.id,
+                        cityLatitude = resolved.cityLat,
+                        cityLongitude = resolved.cityLon
+                    )
+                }
             }
 
             val outcome = LocationChangePolicy.compareRegions(stored?.id ?: "", newRegionId)
@@ -439,15 +461,24 @@ class LocationService : Service() {
                 return
             }
 
+            val hasValidHourlyAfterLookup = existingForecast != null &&
+                WeatherCache.isFresh(existingForecast) &&
+                existingForecast.normalizedRegionCacheKey == queryLocation.cacheKey
+            val needsDailyAfterLookup = com.tommasoberlose.anotherwidget.core.weather.WeatherWidgetConsumerRegistry.needsDailyForecast(context) &&
+                !com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache.isFresh(
+                    com.tommasoberlose.anotherwidget.core.weather.DailyWeatherCache.load(context),
+                    queryLocation.cacheKey
+                )
+
             when (outcome) {
                 LocationChangePolicy.RegionOutcome.Same -> {
                     DebugLogger.d(
                         "LocalLocationChange",
                         "region old=${stored?.id} new=$newRegionId changed=false resolve=looked_up flow=$flowId"
                     )
-                    if (LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, existingForecast != null)) {
+                    if (needsDailyAfterLookup || LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, hasValidHourlyAfterLookup)) {
                         val reason = if (isManualRefresh) "manual_refresh" else "initial_load"
-                        DebugLogger.d("LocalWeather", "refresh requested reason=$reason flow=$flowId")
+                        DebugLogger.d("LocalWeather", "refresh requested reason=$reason needsDaily=$needsDailyAfterLookup flow=$flowId")
                         WeatherNetworkApi(context).updateWeather(flowId, reason = reason)
                     } else {
                         DebugLogger.d("LocalLocationChange", "weather refresh skipped reason=same_region flow=$flowId")
@@ -457,7 +488,7 @@ class LocationService : Service() {
                 LocationChangePolicy.RegionOutcome.Changed -> {
                     DebugLogger.d(
                         "LocalLocationChange",
-                        "region old=${stored?.id} new=$newRegionId changed=true name=$newRegionName flow=$flowId"
+                        "region old=${stored?.id} new=$newRegionId changed=true flow=$flowId"
                     )
                     WeatherRegionStore.save(newRegionId, newRegionName, queryLocation.latitude, queryLocation.longitude)
                     val reason = if (isManualRefresh) "manual_refresh" else "location_changed"
@@ -468,11 +499,11 @@ class LocationService : Service() {
                 LocationChangePolicy.RegionOutcome.Initial -> {
                     DebugLogger.d(
                         "LocalLocationChange",
-                        "region adopted new=$newRegionId name=$newRegionName reason=first_run flow=$flowId"
+                        "region adopted new=$newRegionId reason=first_run flow=$flowId"
                     )
                     WeatherRegionStore.save(newRegionId, newRegionName, queryLocation.latitude, queryLocation.longitude)
                     // K07 fix: first location fix immediately fetches weather instead of waiting for next interval.
-                    if (LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, existingForecast != null)) {
+                    if (needsDailyAfterLookup || LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, hasValidHourlyAfterLookup)) {
                         val reason = if (isManualRefresh) "manual_refresh" else "initial_load"
                         DebugLogger.d("LocalWeather", "refresh requested reason=$reason flow=$flowId")
                         WeatherNetworkApi(context).updateWeather(flowId, reason = reason)
@@ -482,9 +513,9 @@ class LocationService : Service() {
                 LocationChangePolicy.RegionOutcome.Unresolved -> {
                     DebugLogger.w("LocalLocationChange", "region resolve failed flow=$flowId")
                     val moved = existingForecast == null ||
-                        existingForecast.regionCacheKey != queryLocation.cacheKey ||
+                        existingForecast.normalizedRegionCacheKey != queryLocation.cacheKey ||
                         WeatherCache.distanceTo(existingForecast, queryLocation.latitude, queryLocation.longitude) > Constants.WEATHER_LOCATION_CHANGE_THRESHOLD
-                    if (LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, existingForecast != null, moved)) {
+                    if (needsDailyAfterLookup || LocationWorkPolicy.shouldRefreshWeatherForRegionOutcome(outcome, isManualRefresh, hasValidHourlyAfterLookup, moved)) {
                         val reason = if (isManualRefresh) "manual_refresh" else "location_changed"
                         DebugLogger.d("LocalLocationChange", "region unresolved, fallback triggers refresh reason=$reason flow=$flowId")
                         WeatherNetworkApi(context).updateWeather(flowId, reason = reason)
@@ -508,7 +539,7 @@ class LocationService : Service() {
             queryLocation: WeatherQueryLocation,
             flowId: String
         ): ResolvedRegion? {
-            DebugLogger.d("QWeatherApi", "geo lookup request ${queryLocation.safeLogSummary()} flow=$flowId")
+            DebugLogger.d("QWeatherApi", "geo lookup request level=${queryLocation.privacyLevel.storageKey} flow=$flowId")
             return when (val response = QWeatherRepository(context).geoLookup(queryLocation)) {
                 is NetworkResponse.Success -> {
                     val id = WeatherRegionStore.idFromLookupBody(response.body)
@@ -519,7 +550,7 @@ class LocationService : Service() {
                         DebugLogger.w("QWeatherApi", "geo lookup response status=${response.code} result=empty flow=$flowId")
                         null
                     } else {
-                        DebugLogger.d("QWeatherApi", "geo lookup response id=$id name=$approxName flow=$flowId")
+                        DebugLogger.d("QWeatherApi", "geo lookup response id=$id flow=$flowId")
                         ResolvedRegion(
                             id = id,
                             approximateName = approxName,

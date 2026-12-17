@@ -16,6 +16,8 @@ import android.widget.RemoteViews
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import com.tommasoberlose.anotherwidget.R
+import com.tommasoberlose.anotherwidget.core.battery.BatteryAvailability
+import com.tommasoberlose.anotherwidget.core.battery.BatteryDataSource
 import com.tommasoberlose.anotherwidget.core.battery.BatteryDeviceSnapshot
 import com.tommasoberlose.anotherwidget.core.battery.BatteryDeviceType
 import com.tommasoberlose.anotherwidget.core.battery.BatteryReconcileWorker
@@ -123,10 +125,10 @@ class BatteryWidget : AppWidgetProvider() {
             )
         )
 
-        fun updateSingleWidget(context: Context, appWidgetId: Int) {
+        fun updateSingleWidget(context: Context, appWidgetId: Int): Boolean {
             val manager = AppWidgetManager.getInstance(context)
             val snapshot = BatteryRepository.latestSnapshotOrNull() ?: BatteryRepository.readFast(context)
-            updateWidgets(context, manager, intArrayOf(appWidgetId), snapshot)
+            return updateWidgets(context, manager, intArrayOf(appWidgetId), snapshot)
         }
 
         fun updateAllWidgets(context: Context, snapshot: UnifiedBatterySnapshot? = null) {
@@ -142,8 +144,9 @@ class BatteryWidget : AppWidgetProvider() {
             manager: AppWidgetManager,
             appWidgetIds: IntArray,
             snapshot: UnifiedBatterySnapshot
-        ) {
+        ): Boolean {
             val clickIntent = buildBatterySettingsPendingIntent(context)
+            var anySucceeded = false
             appWidgetIds.forEach { appWidgetId ->
                 val config = BatteryWidgetPrefs.load(context, appWidgetId)
                 val devices = snapshot.displayDevices(
@@ -153,42 +156,48 @@ class BatteryWidget : AppWidgetProvider() {
                 val responsiveViews = buildResponsiveRemoteViews(context, devices, config, clickIntent)
                 runCatching {
                     manager.updateAppWidget(appWidgetId, responsiveViews)
+                    anySucceeded = true
                 }.onFailure { err ->
                     DebugLogger.w(TAG, "updateAppWidget failed id=$appWidgetId err=${err.javaClass.simpleName}")
                 }
             }
-            maybePublishDynamicPreview(context, manager, snapshot)
+            if (anySucceeded) {
+                BatteryRepository.markRendered(
+                    snapshot,
+                    includeBluetooth = BatteryWidgetCoordinator.hasBluetoothDemand(context)
+                )
+            }
+            maybePublishDynamicPreview(context, manager)
+            return anySucceeded
         }
 
-        private fun buildResponsiveRemoteViews(
+        internal fun buildResponsiveRemoteViews(
             context: Context,
             devices: List<BatteryDeviceSnapshot>,
             config: BatteryWidgetConfig,
             clickIntent: PendingIntent
         ): RemoteViews {
+            // I16: Build DISTINCT RemoteViews instances for every size entry (never share a mutable instance).
             val rv2x1 = build2x1(context, devices, config, clickIntent)
             val rv4x1 = build4x1(context, devices, config, clickIntent)
-            val rvGrid = build2x2(context, devices, config, clickIntent)
-            val rvCompactList = build4x2(context, devices, config, clickIntent, compactNoNames = true)
-            val rvWideList = build4x2(context, devices, config, clickIntent, compactNoNames = false)
-            val rv5x2 = build5x2(context, devices, config, clickIntent)
-
             val view2x2 = when (config.layoutStyle) {
-                BatteryLayoutStyle.TYPE_B_LIST -> rvCompactList
-                BatteryLayoutStyle.TYPE_A_GRID, BatteryLayoutStyle.AUTO -> rvGrid
+                BatteryLayoutStyle.TYPE_B_LIST -> build4x2(context, devices, config, clickIntent, compactNoNames = true)
+                BatteryLayoutStyle.TYPE_A_GRID, BatteryLayoutStyle.AUTO -> build2x2(context, devices, config, clickIntent)
             }
             val view4x2 = when (config.layoutStyle) {
-                BatteryLayoutStyle.TYPE_A_GRID -> rvGrid
-                BatteryLayoutStyle.TYPE_B_LIST, BatteryLayoutStyle.AUTO -> rvWideList
+                BatteryLayoutStyle.TYPE_A_GRID -> build2x2(context, devices, config, clickIntent)
+                BatteryLayoutStyle.TYPE_B_LIST, BatteryLayoutStyle.AUTO -> build4x2(context, devices, config, clickIntent, compactNoNames = false)
             }
+            val rv5x2 = build5x2(context, devices, config, clickIntent)
 
+            // I17: Use >=110dp height threshold for 2-row/4-row layouts so Type B list is never crushed.
             return RemoteViews(
                 mapOf(
                     SizeF(48f, 48f) to rv2x1,
-                    SizeF(48f, 88f) to view2x2,
+                    SizeF(48f, 110f) to view2x2,
                     SizeF(220f, 48f) to rv4x1,
-                    SizeF(220f, 88f) to view4x2,
-                    SizeF(320f, 88f) to rv5x2
+                    SizeF(220f, 110f) to view4x2,
+                    SizeF(320f, 110f) to rv5x2
                 )
             )
         }
@@ -496,19 +505,47 @@ class BatteryWidget : AppWidgetProvider() {
             )
         }
 
+        /**
+         * I02: Publish a strictly static/sanitized sample preview via `setWidgetPreview`
+         * so live user battery levels and Bluetooth device names are never leaked to the launcher picker.
+         */
         private fun maybePublishDynamicPreview(
             context: Context,
-            manager: AppWidgetManager,
-            snapshot: UnifiedBatterySnapshot
+            manager: AppWidgetManager
         ) {
             val now = System.currentTimeMillis()
             if (now - lastPreviewPublishMs < PREVIEW_THROTTLE_MS) return
             lastPreviewPublishMs = now
             val defaultConfig = BatteryWidgetConfig()
-            val devices = snapshot.displayDevices(includeBluetooth = true, includeUnknownBattery = false)
+            val sampleDevices = listOf(
+                BatteryDeviceSnapshot(
+                    ephemeralDeviceKey = "sample_phone",
+                    isLocalPhone = true,
+                    deviceType = BatteryDeviceType.PHONE,
+                    displayName = context.getString(R.string.m3_battery_this_device),
+                    batteryLevel = 86,
+                    isCharging = false,
+                    isConnected = true,
+                    source = BatteryDataSource.LOCAL_SYSTEM,
+                    availability = BatteryAvailability.AVAILABLE,
+                    lastUpdatedEpochMs = now
+                ),
+                BatteryDeviceSnapshot(
+                    ephemeralDeviceKey = "sample_audio",
+                    isLocalPhone = false,
+                    deviceType = BatteryDeviceType.HEADPHONES,
+                    displayName = context.getString(R.string.m3_battery_unknown_device),
+                    batteryLevel = 74,
+                    isCharging = null,
+                    isConnected = true,
+                    source = BatteryDataSource.BT_SYSTEM_CACHE,
+                    availability = BatteryAvailability.AVAILABLE,
+                    lastUpdatedEpochMs = now
+                )
+            )
             val previewRv = build4x2(
                 context = context,
-                devices = devices,
+                devices = sampleDevices,
                 config = defaultConfig,
                 clickIntent = buildBatterySettingsPendingIntent(context)
             )

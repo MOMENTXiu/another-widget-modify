@@ -1,6 +1,7 @@
 package com.tommasoberlose.anotherwidget.helpers
 
 import android.location.Location
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Constants
 import com.tommasoberlose.anotherwidget.global.Preferences
 import kotlin.math.abs
@@ -26,17 +27,21 @@ object WeatherRegionStore {
     }
 
     fun save(id: String, name: String, anchorLat: Double, anchorLon: Double) {
-        Preferences.weatherRegionId = id
-        Preferences.weatherRegionName = name
-        Preferences.weatherRegionLat = anchorLat.toString()
-        Preferences.weatherRegionLon = anchorLon.toString()
+        SettingsRepository.withPreferencesLock {
+            Preferences.weatherRegionId = id
+            Preferences.weatherRegionName = name
+            Preferences.weatherRegionLat = anchorLat.toString()
+            Preferences.weatherRegionLon = anchorLon.toString()
+        }
     }
 
     fun clear() {
-        Preferences.weatherRegionId = ""
-        Preferences.weatherRegionName = ""
-        Preferences.weatherRegionLat = ""
-        Preferences.weatherRegionLon = ""
+        SettingsRepository.withPreferencesLock {
+            Preferences.weatherRegionId = ""
+            Preferences.weatherRegionName = ""
+            Preferences.weatherRegionLat = ""
+            Preferences.weatherRegionLon = ""
+        }
     }
 
     /** metres between the last confirmed fix of the region and the given position. */

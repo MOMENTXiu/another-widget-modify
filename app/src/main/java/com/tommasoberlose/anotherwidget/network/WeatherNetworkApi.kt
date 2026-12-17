@@ -104,7 +104,7 @@ class WeatherNetworkApi(val context: Context) {
                 val effectiveReason = LocationChangePolicy.effectiveReason(reason, forecast == null)
                 DebugLogger.d(
                     "WeatherRepository",
-                    "weather update reason=$effectiveReason ${queryLocation.safeLogSummary()} ${describeCache(forecast)} flow=$flowId"
+                    "weather update reason=$effectiveReason level=${queryLocation.privacyLevel.storageKey} ${describeCache(forecast)} flow=$flowId"
                 )
 
                 val refreshedOverNetwork: Boolean
@@ -112,19 +112,32 @@ class WeatherNetworkApi(val context: Context) {
                 if (needsRefresh(forecast, queryLocation, flowId, isManualRefresh)) {
                     val fetchResult = requestForecast(queryLocation, flowId, effectiveReason)
 
-                    if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
-                        DebugLogger.d(
-                            "WeatherRepository",
-                            "weather response discarded reason=stale_generation flow=$flowId"
-                        )
-                        return
-                    }
-
                     if (fetchResult.forecast != null) {
-                        WeatherCache.save(fetchResult.forecast)
+                        val savedHourly = com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+                            if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                                false
+                            } else {
+                                WeatherCache.save(fetchResult.forecast)
+                                true
+                            }
+                        }
+                        if (!savedHourly) {
+                            DebugLogger.d(
+                                "WeatherRepository",
+                                "weather response discarded reason=stale_generation flow=$flowId"
+                            )
+                            return
+                        }
                         forecast = fetchResult.forecast
                         refreshedOverNetwork = true
                     } else {
+                        if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                            DebugLogger.d(
+                                "WeatherRepository",
+                                "weather error discarded reason=stale_generation flow=$flowId"
+                            )
+                            return
+                        }
                         networkErrorMessage = fetchResult.errorMessage
                         DebugLogger.w(
                             "WeatherCache",
@@ -166,23 +179,37 @@ class WeatherNetworkApi(val context: Context) {
                     }
                 }
 
-                if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
-                    DebugLogger.d(
-                        "WeatherRepository",
-                        "weather display skipped reason=stale_generation flow=$flowId"
-                    )
-                    return
-                }
-
                 val usableForecast = forecast?.takeIf { cached ->
-                    val regionMatches = cached.regionCacheKey.isBlank() ||
-                        cached.regionCacheKey == queryLocation.cacheKey
+                    val regionMatches = cached.normalizedRegionCacheKey.isBlank() ||
+                        cached.normalizedRegionCacheKey == queryLocation.cacheKey
                     regionMatches &&
                         WeatherCache.isSamePlace(cached, queryLocation.latitude, queryLocation.longitude) &&
                         (refreshedOverNetwork || WeatherCache.isFresh(cached))
                 }
                 val hour = usableForecast?.let { WeatherCache.selectHour(it) }
 
+                val committedDisplay = com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+                    if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                        false
+                    } else if (hour != null) {
+                        display(hour, flowId, preserveError = networkErrorMessage)
+                        true
+                    } else {
+                        if (!networkErrorMessage.isNullOrBlank()) {
+                            Preferences.weatherProviderError = networkErrorMessage
+                            Preferences.weatherProviderLocationError = ""
+                        }
+                        WeatherHelper.removeWeather(context)
+                        true
+                    }
+                }
+                if (!committedDisplay) {
+                    DebugLogger.d(
+                        "WeatherRepository",
+                        "weather display skipped reason=stale_generation flow=$flowId"
+                    )
+                    return
+                }
                 if (hour != null) {
                     DebugLogger.d(
                         "WeatherRepository",
@@ -190,18 +217,11 @@ class WeatherNetworkApi(val context: Context) {
                             "code=${hour.code} temperature=${hour.temperatureC} cacheAgeMs=${WeatherCache.ageOf(usableForecast)} " +
                             "dailyUpdated=$dailyUpdated flow=$flowId"
                     )
-                    display(hour, flowId, preserveError = networkErrorMessage)
                 } else {
-                    // I08: clear stale icon when no valid hour exists for the current place, while preserving network error.
                     DebugLogger.w(
                         "WeatherRepository",
                         "no usable cached hour for current location, clearing stale icon flow=$flowId"
                     )
-                    if (!networkErrorMessage.isNullOrBlank()) {
-                        Preferences.weatherProviderError = networkErrorMessage
-                        Preferences.weatherProviderLocationError = ""
-                    }
-                    WeatherHelper.removeWeather(context)
                 }
 
                 when {

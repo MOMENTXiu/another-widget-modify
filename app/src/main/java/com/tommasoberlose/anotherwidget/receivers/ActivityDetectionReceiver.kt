@@ -18,6 +18,8 @@ import com.google.android.gms.fitness.data.DataType
 import com.google.android.gms.fitness.data.Field.FIELD_STEPS
 import com.google.android.gms.fitness.request.DataReadRequest
 import com.google.android.gms.location.*
+import com.tommasoberlose.anotherwidget.core.scheduling.SchedulingPolicy
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
 import com.tommasoberlose.anotherwidget.utils.checkGrantedPermission
@@ -36,7 +38,10 @@ class ActivityDetectionReceiver : BroadcastReceiver() {
                 requestDailySteps(context)
             }
         } else {
-            if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Preferences.showDailySteps && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || context.checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION)) {
+            if ((intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) &&
+                Preferences.showDailySteps &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || context.checkGrantedPermission(Manifest.permission.ACTIVITY_RECOGNITION))
+            ) {
                 resetDailySteps(context)
                 registerFence(context)
             } else {
@@ -47,8 +52,10 @@ class ActivityDetectionReceiver : BroadcastReceiver() {
 
     private fun resetDailySteps(context: Context) {
         Kotpref.init(context)
-        Preferences.blockingBulk {
-            remove(Preferences::googleFitSteps)
+        SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                remove(Preferences::googleFitSteps)
+            }
         }
     }
 
@@ -163,19 +170,35 @@ class ActivityDetectionReceiver : BroadcastReceiver() {
         }
 
         private fun setTimeout(context: Context) {
-            with(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager) {
-                cancel(PendingIntent.getBroadcast(context, 5, Intent(context, ActivityDetectionReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
-                setExact(
-                    AlarmManager.RTC,
-                    Calendar.getInstance().timeInMillis + 5 * 60 * 1000,
-                    PendingIntent.getBroadcast(
-                        context,
-                        5,
-                        Intent(context, ActivityDetectionReceiver::class.java),
-                        PendingIntent.FLAG_IMMUTABLE
-                    )
-                )
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            cancelTimeout(context)
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                TIMEOUT_REQUEST_CODE,
+                Intent(context, ActivityDetectionReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            SchedulingPolicy.scheduleGuardedAlarm(
+                alarmManager = alarmManager,
+                triggerAtMillis = Calendar.getInstance().timeInMillis + 5 * 60 * 1000L,
+                pendingIntent = pendingIntent,
+                preferExact = false
+            )
+        }
+
+        fun cancelTimeout(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            PendingIntent.getBroadcast(
+                context,
+                TIMEOUT_REQUEST_CODE,
+                Intent(context, ActivityDetectionReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )?.let {
+                alarmManager.cancel(it)
+                it.cancel()
             }
         }
+
+        private const val TIMEOUT_REQUEST_CODE = 5
     }
 }

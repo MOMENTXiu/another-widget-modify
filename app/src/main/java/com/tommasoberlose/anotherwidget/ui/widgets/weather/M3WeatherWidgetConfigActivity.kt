@@ -93,7 +93,18 @@ class M3WeatherWidgetConfigActivity : ComponentActivity() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        val manager = AppWidgetManager.getInstance(this)
+        val provider = if (appWidgetId > 0) manager.getAppWidgetInfo(appWidgetId)?.provider else null
+        val resolvedKind = if (provider != null && provider.packageName == packageName) {
+            BaseM3WeatherWidgetProvider.kindForProviderClassName(provider.className)
+        } else {
+            null
+        }
+
+        if (intent?.action != AppWidgetManager.ACTION_APPWIDGET_CONFIGURE ||
+            appWidgetId <= 0 ||
+            resolvedKind == null
+        ) {
             finish()
             return
         }
@@ -103,10 +114,7 @@ class M3WeatherWidgetConfigActivity : ComponentActivity() {
             Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         )
 
-        val manager = AppWidgetManager.getInstance(this)
-        val providerClassName = manager.getAppWidgetInfo(appWidgetId)?.provider?.className
-        widgetKind = BaseM3WeatherWidgetProvider.kindForProviderClassName(providerClassName)
-            ?: M3WeatherWidgetKind.EXPRESSIVE
+        widgetKind = resolvedKind
 
         val initialConfig = M3WeatherWidgetPrefs.load(this, appWidgetId, widgetKind)
         val globalDisplayPrecision = LocationPrivacyStore.getDisplayPrecision(this)
@@ -131,12 +139,14 @@ class M3WeatherWidgetConfigActivity : ComponentActivity() {
                     },
                     onSave = { updated ->
                         M3WeatherWidgetPrefs.save(this, updated)
-                        BaseM3WeatherWidgetProvider.renderInstance(this, manager, appWidgetId, widgetKind)
-                        setResult(
-                            Activity.RESULT_OK,
-                            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        )
-                        finish()
+                        val rendered = BaseM3WeatherWidgetProvider.renderInstance(this, manager, appWidgetId, widgetKind)
+                        if (rendered) {
+                            setResult(
+                                Activity.RESULT_OK,
+                                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                            )
+                            finish()
+                        }
                     }
                 )
             }

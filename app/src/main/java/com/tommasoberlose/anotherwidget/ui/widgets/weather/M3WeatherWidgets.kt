@@ -366,8 +366,8 @@ abstract class BaseM3WeatherWidgetProvider(
             return RemoteViews(
                 mapOf(
                     SizeF(220f, 48f) to compactRow,
-                    SizeF(250f, 110f) to populateFull(maxSlots = 4),
-                    SizeF(320f, 110f) to populateFull(maxSlots = 5)
+                    SizeF(250f, 130f) to populateFull(maxSlots = 4),
+                    SizeF(320f, 130f) to populateFull(maxSlots = 5)
                 )
             )
         }
@@ -403,8 +403,9 @@ abstract class BaseM3WeatherWidgetProvider(
         }
 
         private fun buildRefreshIntent(context: Context, appWidgetId: Int): PendingIntent {
-            val refreshIntent = Intent(context, UpdatesReceiver::class.java).apply {
-                action = Actions.ACTION_REFRESH
+            // I05: Weather-only refresh intent so tapping Extended widget refresh does not trigger global calendar/media sync.
+            val refreshIntent = Intent(context, WeatherReceiver::class.java).apply {
+                action = Actions.ACTION_WEATHER_UPDATE
             }
             return PendingIntent.getBroadcast(
                 context,
@@ -415,15 +416,15 @@ abstract class BaseM3WeatherWidgetProvider(
         }
 
         /**
-         * Pushes live generated widget previews via API 35+ `AppWidgetManager.setWidgetPreview`,
-         * strictly throttled to protect system rate limits.
+         * I02: Pushes strictly sanitized static sample widget previews via API 35+
+         * `AppWidgetManager.setWidgetPreview` so live user location/city names are never leaked.
          */
         private fun maybePushGeneratedPreview(
             context: Context,
             appWidgetManager: AppWidgetManager,
             kind: M3WeatherWidgetKind,
             config: M3WidgetInstanceConfig,
-            model: M3WeatherRenderModel,
+            @Suppress("UNUSED_PARAMETER") model: M3WeatherRenderModel,
             palette: M3DynamicPalette
         ) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
@@ -431,12 +432,25 @@ abstract class BaseM3WeatherWidgetProvider(
             val last = lastPreviewPushByKind[kind] ?: 0L
             if (last > 0L && now - last < MIN_PREVIEW_PUSH_INTERVAL_MS) return
 
+            val sampleModel = M3WeatherRenderModel(
+                isAvailable = true,
+                isSetupRequired = false,
+                currentTempText = "22°",
+                iconCode = "01d",
+                conditionLabel = context.getString(M3WeatherSnapshotBuilder.conditionLabelResFor("01d")),
+                highTempText = "25°",
+                lowTempText = "16°",
+                locationLabel = null,
+                upcomingHours = emptyList(),
+                statusHint = null
+            )
+
             runCatching {
                 val previewBudget = RemoteViewsBitmapBudget.forContext(context)
                 val previewViews = when (kind) {
-                    M3WeatherWidgetKind.EXPRESSIVE -> buildExpressiveResponsive(context, 0, config, model, palette, previewBudget)
-                    M3WeatherWidgetKind.COMPACT -> buildCompactResponsive(context, 0, model, palette)
-                    M3WeatherWidgetKind.EXTENDED -> buildExtendedResponsive(context, 0, model, palette)
+                    M3WeatherWidgetKind.EXPRESSIVE -> buildExpressiveResponsive(context, 0, config, sampleModel, palette, previewBudget)
+                    M3WeatherWidgetKind.COMPACT -> buildCompactResponsive(context, 0, sampleModel, palette)
+                    M3WeatherWidgetKind.EXTENDED -> buildExtendedResponsive(context, 0, sampleModel, palette)
                 }
                 val accepted = appWidgetManager.setWidgetPreview(
                     ComponentName(context, providerClassFor(kind)),

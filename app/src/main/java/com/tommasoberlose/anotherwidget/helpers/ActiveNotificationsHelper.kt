@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.chibatching.kotpref.Kotpref
 import com.chibatching.kotpref.blockingBulk
+import com.tommasoberlose.anotherwidget.core.state.SettingsRepository
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.receivers.NotificationListener
 import com.tommasoberlose.anotherwidget.ui.widgets.MainWidget
@@ -18,11 +19,13 @@ object ActiveNotificationsHelper {
 
     fun clearLastNotification(context: Context) {
         Kotpref.init(context)
-        Preferences.blockingBulk {
-            remove(Preferences::lastNotificationId)
-            remove(Preferences::lastNotificationTitle)
-            remove(Preferences::lastNotificationPackage)
-            remove(Preferences::lastNotificationIcon)
+        SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                remove(Preferences::lastNotificationId)
+                remove(Preferences::lastNotificationTitle)
+                remove(Preferences::lastNotificationPackage)
+                remove(Preferences::lastNotificationIcon)
+            }
         }
         MainWidget.updateWidget(context, "notification_update")
     }

@@ -3,5 +3,8 @@
     <exclude domain="sharedpref" path="Preferences.xml" />
     <exclude domain="sharedpref" path="location_privacy_prefs.xml" />
     <exclude domain="sharedpref" path="m3_weather_daily_cache.xml" />
+    <exclude domain="sharedpref" path="m3_weather_widget_prefs.xml" />
     <exclude domain="sharedpref" path="m3_battery_widget_prefs.xml" />
+    <exclude domain="database" path="another_widget_events.db" />
+    <exclude domain="file" path="debug-logs" />
 </full-backup-content>
