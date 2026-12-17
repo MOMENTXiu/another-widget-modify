@@ -118,13 +118,14 @@ object DailyWeatherCache {
         nowMs: Long = System.currentTimeMillis()
     ): CachedWeatherDay? {
         if (forecast == null || forecast.days.isEmpty()) return null
-        val todayLocalDate = localDateAt(nowMs, forecast.timezoneOffsetMillis)
-        forecast.days.firstOrNull { it.localDate == todayLocalDate }?.let { return it }
-        return forecast.days.firstOrNull { day ->
+        // R2-M01: Prefer exact [start, end) interval match first so spring DST transitions select the right day.
+        forecast.days.firstOrNull { day ->
             day.forecastStartTime > 0L &&
                 day.forecastEndTime > day.forecastStartTime &&
                 nowMs in day.forecastStartTime until day.forecastEndTime
-        }
+        }?.let { return it }
+        val todayLocalDate = localDateAt(nowMs, forecast.timezoneOffsetMillis)
+        return forecast.days.firstOrNull { it.localDate == todayLocalDate }
     }
 
     /**

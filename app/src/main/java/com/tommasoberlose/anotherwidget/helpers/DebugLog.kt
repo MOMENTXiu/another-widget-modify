@@ -20,7 +20,7 @@ object DebugLog {
     // Header names and query parameters that must never reach a log line with their value.
     // The optional "bearer" prefix is swallowed too, so `Authorization: Bearer <jwt>` loses the jwt.
     private val SENSITIVE = Regex(
-        "(?i)((x-qw-api-key|authorization|api[_-]?key|api[_-]?secret|token|cookie|password|jwt)\\s*[:=]\\s*)(bearer\\s+)?[^\\s&]+"
+        "(?i)((x-qw-api-key|authorization|api[_-]?key|api[_-]?secret|(?<![a-z0-9_-])key|token|cookie|password|jwt)\\s*[:=]\\s*)(bearer\\s+)?[^\\s&]+"
     )
 
     // Defense-in-depth scrubbing for raw coordinate key/value pairs so diagnostic logs never leak
@@ -84,8 +84,13 @@ object DebugLog {
 
         val withoutSecrets = SENSITIVE.replace(result) { match -> match.groupValues[1] + "***" }
         val withoutCoords = COORDINATES.replace(withoutSecrets) { match -> match.groupValues[1] + "[redacted]" }
-        return MAC_ADDRESS.replace(withoutCoords, "[mac-redacted]")
+        val withoutUrlCoords = URL_COORDS.replace(withoutCoords) { match -> match.groupValues[1] + "[coords-redacted]" }
+        val withoutLocationQuery = LOCATION_QUERY.replace(withoutUrlCoords) { match -> match.groupValues[1] + "[loc-redacted]" }
+        return MAC_ADDRESS.replace(withoutLocationQuery, "[mac-redacted]")
     }
+
+    private val URL_COORDS = Regex("""(/(?:hourly|daily)/)-?\d+(?:\.\d+)?/-?\d+(?:\.\d+)?""", RegexOption.IGNORE_CASE)
+    private val LOCATION_QUERY = Regex("""([?&]location=)[^&\s]+""", RegexOption.IGNORE_CASE)
 
     /**
      * Rotates `debug.log` into `debug.1.log`, `debug.2.log`, …, dropping the oldest one, once the

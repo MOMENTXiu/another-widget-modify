@@ -70,10 +70,23 @@ class CustomLocationActivity : AppCompatActivity() {
                             customLocationLat = item.latitude.toString()
                             customLocationLon = item.longitude.toString()
                             customLocationAdd = item.getAddressLine(0) ?: ""
+                            weatherRegionId = ""
+                            weatherRegionName = ""
+                            weatherRegionLat = ""
+                            weatherRegionLon = ""
                         }
+                        com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore.saveManualStructuredLabels(
+                            this@CustomLocationActivity,
+                            locality = item.locality.orEmpty(),
+                            adminArea = item.adminArea.orEmpty()
+                        )
+                        com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore.clearOfficialCityCenter(
+                            this@CustomLocationActivity
+                        )
                         SettingsRepository.bumpGeneration()
                     }
-                    AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commitManual) ?: commitManual()
+                    AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commitManual)
+                        ?: SettingsRepository.withPreferencesLock(commitManual)
                     setResult(Activity.RESULT_OK)
                     finish()
                 }
@@ -144,10 +157,21 @@ class CustomLocationActivity : AppCompatActivity() {
                                     remove(Preferences::customLocationLat)
                                     remove(Preferences::customLocationLon)
                                     remove(Preferences::customLocationAdd)
+                                    weatherRegionId = ""
+                                    weatherRegionName = ""
+                                    weatherRegionLat = ""
+                                    weatherRegionLon = ""
                                 }
+                                com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore.clearManualStructuredLabels(
+                                    this@CustomLocationActivity
+                                )
+                                com.tommasoberlose.anotherwidget.core.location.LocationPrivacyStore.clearOfficialCityCenter(
+                                    this@CustomLocationActivity
+                                )
                                 SettingsRepository.bumpGeneration()
                             }
-                            AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commitGps) ?: commitGps()
+                            AWApplication.containerOrNull?.settingsRepository?.runWriteLocked(commitGps)
+                                ?: SettingsRepository.withPreferencesLock(commitGps)
                             setResult(Activity.RESULT_OK)
                             finish()
                         }

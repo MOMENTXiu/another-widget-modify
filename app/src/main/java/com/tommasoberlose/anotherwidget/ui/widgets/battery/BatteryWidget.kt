@@ -146,7 +146,7 @@ class BatteryWidget : AppWidgetProvider() {
             snapshot: UnifiedBatterySnapshot
         ): Boolean {
             val clickIntent = buildBatterySettingsPendingIntent(context)
-            var anySucceeded = false
+            var allSucceeded = appWidgetIds.isNotEmpty()
             appWidgetIds.forEach { appWidgetId ->
                 val config = BatteryWidgetPrefs.load(context, appWidgetId)
                 val devices = snapshot.displayDevices(
@@ -156,19 +156,19 @@ class BatteryWidget : AppWidgetProvider() {
                 val responsiveViews = buildResponsiveRemoteViews(context, devices, config, clickIntent)
                 runCatching {
                     manager.updateAppWidget(appWidgetId, responsiveViews)
-                    anySucceeded = true
                 }.onFailure { err ->
+                    allSucceeded = false
                     DebugLogger.w(TAG, "updateAppWidget failed id=$appWidgetId err=${err.javaClass.simpleName}")
                 }
             }
-            if (anySucceeded) {
+            if (allSucceeded) {
                 BatteryRepository.markRendered(
                     snapshot,
                     includeBluetooth = BatteryWidgetCoordinator.hasBluetoothDemand(context)
                 )
             }
             maybePublishDynamicPreview(context, manager)
-            return anySucceeded
+            return allSucceeded
         }
 
         internal fun buildResponsiveRemoteViews(

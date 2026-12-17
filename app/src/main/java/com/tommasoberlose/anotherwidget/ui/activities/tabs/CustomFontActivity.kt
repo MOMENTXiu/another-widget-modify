@@ -228,11 +228,13 @@ class CustomFontActivity : AppCompatActivity() {
 
     private fun saveFont(font: Font, variantPos: Int? = null) {
         val resultIntent = Intent()
-        Preferences.blockingBulk {
-            customFont = Constants.CUSTOM_FONT_DOWNLOADED
-            customFontName = font.fontFamily
-            customFontFile = if (variantPos != null && variantPos > -1) font.getQueryString(variantPos) else font.queryString
-            customFontVariant = if (variantPos != null && variantPos > -1) font.fontVariants[variantPos] else "regular"
+        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                customFont = Constants.CUSTOM_FONT_DOWNLOADED
+                customFontName = font.fontFamily
+                customFontFile = if (variantPos != null && variantPos > -1) font.getQueryString(variantPos) else font.queryString
+                customFontVariant = if (variantPos != null && variantPos > -1) font.fontVariants[variantPos] else "regular"
+            }
         }
         setResult(Activity.RESULT_OK, resultIntent)
         finish()
@@ -240,11 +242,13 @@ class CustomFontActivity : AppCompatActivity() {
 
     private fun saveGoogleSansFont(variant: String) {
         val resultIntent = Intent()
-        Preferences.blockingBulk {
-            customFont = Constants.CUSTOM_FONT_GOOGLE_SANS
-            customFontName = ""
-            customFontFile = ""
-            customFontVariant = variant
+        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                customFont = Constants.CUSTOM_FONT_GOOGLE_SANS
+                customFontName = ""
+                customFontFile = ""
+                customFontVariant = variant
+            }
         }
         setResult(Activity.RESULT_OK, resultIntent)
         finish()

@@ -34,6 +34,12 @@ class WeatherReceiver : BroadcastReceiver() {
                 DebugLogger.d("WeatherReceiver", "scheduled weather refresh enqueuing worker flow=$flowId")
                 WeatherRefreshWorker.enqueueOneTime(context, trigger = "weather_ttl", flowId = flowId)
             }
+
+            Actions.ACTION_WEATHER_MANUAL_REFRESH -> {
+                val flowId = DebugLog.newFlowId()
+                DebugLogger.d("WeatherReceiver", "manual weather-only refresh enqueuing worker flow=$flowId")
+                WeatherRefreshWorker.enqueueOneTime(context, trigger = "manual_refresh", flowId = flowId)
+            }
         }
     }
 

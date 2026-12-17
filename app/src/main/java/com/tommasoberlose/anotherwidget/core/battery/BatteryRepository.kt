@@ -35,11 +35,19 @@ object BatteryRepository {
     ): UnifiedBatterySnapshot {
         val now = System.currentTimeMillis()
         val phone = LocalBatteryProvider.read(context, now)
+        val prior = _snapshot.value
         val bt = if (includeBluetooth) {
             BluetoothBatteryProvider.readConnectedDevices(
                 context = context,
                 allowBoundedBleFallback = false,
                 nowMs = now
+            )
+        } else if (prior != null && BatteryWidgetCoordinator.hasBluetoothDemand(context)) {
+            // R2-I13: Preserve already-cached BT peripherals on phone-only fast/charging reads.
+            BluetoothBatteryProvider.ReadResult(
+                permissionGranted = prior.bluetoothPermissionGranted,
+                bluetoothEnabled = prior.bluetoothEnabled,
+                devices = prior.peripherals
             )
         } else {
             BluetoothBatteryProvider.ReadResult(

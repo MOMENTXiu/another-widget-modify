@@ -53,6 +53,9 @@ data class M3WeatherRenderModel(
  * Material 3 Expressive weather widgets.
  */
 object M3WeatherSnapshotBuilder {
+    private val STREET_SEGMENT_PATTERN = Regex(
+        """(?i)(?:\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|way|court|ct|plaza|alley|suite|apt)\b|[路街道巷弄号弄])"""
+    )
 
     fun paletteFor(role: M3ColorRole): M3DynamicPalette = when (role) {
         M3ColorRole.PRIMARY -> M3DynamicPalette(
@@ -117,10 +120,17 @@ object M3WeatherSnapshotBuilder {
         cityLabel: String,
         approximateLabel: String,
         legacyRegionName: String,
-        inMemoryPreciseLabel: String
+        inMemoryPreciseLabel: String,
+        manualLocality: String = "",
+        manualAdminArea: String = ""
     ): String? {
         if (manualAddress.isNotBlank()) {
-            return shortenManualAddress(manualAddress, displayPrecision)
+            return shortenManualAddress(
+                raw = manualAddress,
+                precision = displayPrecision,
+                structuredLocality = manualLocality,
+                structuredAdminArea = manualAdminArea
+            )
         }
         return when (displayPrecision) {
             LocationDisplayPrecision.CITY -> {
@@ -136,12 +146,35 @@ object M3WeatherSnapshotBuilder {
         }
     }
 
-    internal fun shortenManualAddress(raw: String, precision: LocationDisplayPrecision): String {
+    internal fun shortenManualAddress(
+        raw: String,
+        precision: LocationDisplayPrecision,
+        structuredLocality: String = "",
+        structuredAdminArea: String = ""
+    ): String? {
         val parts = raw.split(",", "，").map { it.trim() }.filter { it.isNotEmpty() }
-        if (parts.isEmpty()) return raw.trim()
+        if (parts.isEmpty()) return raw.trim().takeIf { it.isNotBlank() }
         return when (precision) {
-            LocationDisplayPrecision.CITY -> parts.first()
-            LocationDisplayPrecision.APPROXIMATE -> parts.take(2).joinToString(", ")
+            LocationDisplayPrecision.CITY -> {
+                val structured = structuredLocality.trim().ifBlank { structuredAdminArea.trim() }
+                if (structured.isNotEmpty()) {
+                    structured
+                } else {
+                    // R2-B01: Never expose street-first segments under City precision when structured
+                    // locality provenance is absent (e.g. "123 Main Street, Example City, US").
+                    val first = parts.first()
+                    val looksLikeStreet = first.any { it.isDigit() } ||
+                        STREET_SEGMENT_PATTERN.containsMatchIn(first)
+                    if (looksLikeStreet) null else first
+                }
+            }
+            LocationDisplayPrecision.APPROXIMATE -> {
+                val structured = listOf(structuredLocality.trim(), structuredAdminArea.trim())
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .joinToString(", ")
+                if (structured.isNotEmpty()) structured else parts.takeLast(2).joinToString(", ")
+            }
             LocationDisplayPrecision.PRECISE -> raw.trim()
         }
     }
@@ -152,12 +185,27 @@ object M3WeatherSnapshotBuilder {
         nowMs: Long = System.currentTimeMillis()
     ): M3WeatherRenderModel {
         val unit = Preferences.weatherTempUnit.ifBlank { "C" }
-        val forecast = WeatherCache.load()
-        val currentHour = forecast?.let { WeatherCache.selectHour(it, nowMs) }
-        val storedIcon = Preferences.weatherIcon
-
-        val hasData = currentHour != null || storedIcon.isNotBlank()
         val configured = QWeatherAuth.isConfigured()
+        val activeQuery = LocationHelper.resolveStoredQueryLocation(context)
+        val rawForecast = WeatherCache.load()
+
+        // R2-I03: Require forecast to match the active location identity before displaying it,
+        // preventing City A's weather from ever rendering under City B's label.
+        val forecastMatchesActive = rawForecast != null && (
+            activeQuery == null ||
+                rawForecast.normalizedRegionCacheKey == activeQuery.cacheKey ||
+                (rawForecast.normalizedRegionCacheKey.isBlank() &&
+                    WeatherCache.isSamePlace(rawForecast, activeQuery.latitude, activeQuery.longitude))
+            )
+        val forecast = if (forecastMatchesActive) rawForecast else null
+        val currentHour = forecast?.let { WeatherCache.selectHour(it, nowMs) }
+        val storedIcon = if (configured && (activeQuery == null || forecastMatchesActive)) {
+            Preferences.weatherIcon
+        } else {
+            ""
+        }
+
+        val hasData = configured && (currentHour != null || storedIcon.isNotBlank())
 
         if (!hasData) {
             val hint = when {
@@ -195,8 +243,8 @@ object M3WeatherSnapshotBuilder {
         // Authoritative Daily H/L ONLY from DailyWeatherCache matching today's local date AND
         // the same location identity as the active hourly forecast / stored query location (I07).
         // NEVER mix City A daily H/L with City B hourly temperature or fake H/L from hourly extremes.
-        val expectedLocationKey = forecast?.normalizedRegionCacheKey?.takeIf { it.isNotBlank() }
-            ?: LocationHelper.resolveStoredQueryLocation(context)?.cacheKey.orEmpty()
+        val expectedLocationKey = activeQuery?.cacheKey?.takeIf { it.isNotBlank() }
+            ?: forecast?.normalizedRegionCacheKey.orEmpty()
         val dailyCache = DailyWeatherCache.load(context)
         val dailyMatchesLocation = dailyCache != null && (
             expectedLocationKey.isBlank() ||
@@ -214,7 +262,9 @@ object M3WeatherSnapshotBuilder {
             cityLabel = privacySnap.cityLabel,
             approximateLabel = privacySnap.approximateLabel,
             legacyRegionName = Preferences.weatherRegionName,
-            inMemoryPreciseLabel = LocationPrivacyStore.getInMemoryPreciseDisplayLabel()
+            inMemoryPreciseLabel = LocationPrivacyStore.getInMemoryPreciseDisplayLabel(),
+            manualLocality = privacySnap.manualLocality,
+            manualAdminArea = privacySnap.manualAdminArea
         )
 
         val upcoming = buildUpcomingSlots(context, forecast, unit, nowMs, count = 5)

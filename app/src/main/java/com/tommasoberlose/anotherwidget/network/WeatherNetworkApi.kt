@@ -155,12 +155,29 @@ class WeatherNetworkApi(val context: Context) {
                 // privacy-processed WeatherQueryLocation.
                 var dailyUpdated = false
                 if (WeatherWidgetConsumerRegistry.needsDailyForecast(context)) {
+                    if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                        DebugLogger.d(
+                            "WeatherRepository",
+                            "daily fetch skipped reason=stale_generation flow=$flowId"
+                        )
+                        return
+                    }
                     val existingDaily = DailyWeatherCache.load(context)
                     val shouldFetchDaily = isManualRefresh ||
                         !DailyWeatherCache.isFresh(existingDaily, queryLocation.cacheKey)
                     if (shouldFetchDaily) {
                         val dailyResult = requestDailyForecast(queryLocation, flowId, effectiveReason)
-                        if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                        val savedDaily = com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+                            if (WeatherRefreshController.currentGeneration(context) != capturedGeneration) {
+                                false
+                            } else {
+                                if (dailyResult != null) {
+                                    DailyWeatherCache.save(context, dailyResult)
+                                }
+                                true
+                            }
+                        }
+                        if (!savedDaily) {
                             DebugLogger.d(
                                 "WeatherRepository",
                                 "daily response discarded reason=stale_generation flow=$flowId"
@@ -168,7 +185,6 @@ class WeatherNetworkApi(val context: Context) {
                             return
                         }
                         if (dailyResult != null) {
-                            DailyWeatherCache.save(context, dailyResult)
                             dailyUpdated = true
                         } else {
                             DebugLogger.w(

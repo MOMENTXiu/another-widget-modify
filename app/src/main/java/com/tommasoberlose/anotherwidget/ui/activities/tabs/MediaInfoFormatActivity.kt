@@ -99,8 +99,10 @@ class MediaInfoFormatActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
-        Preferences.blockingBulk {
-            mediaInfoFormat = viewModel.mediaInfoFormatInput.value ?: ""
+        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                mediaInfoFormat = viewModel.mediaInfoFormatInput.value ?: ""
+            }
         }
         super.onBackPressed()
     }

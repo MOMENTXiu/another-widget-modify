@@ -168,10 +168,12 @@ class CustomDateActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
-        Preferences.blockingBulk {
-            dateFormat = viewModel.dateInput.value ?: ""
-            isDateCapitalize = viewModel.isDateCapitalize.value ?: true
-            isDateUppercase = viewModel.isDateUppercase.value ?: false
+        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+            Preferences.blockingBulk {
+                dateFormat = viewModel.dateInput.value ?: ""
+                isDateCapitalize = viewModel.isDateCapitalize.value ?: true
+                isDateUppercase = viewModel.isDateUppercase.value ?: false
+            }
         }
         super.onBackPressed()
     }

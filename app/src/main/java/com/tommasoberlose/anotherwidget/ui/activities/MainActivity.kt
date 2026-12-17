@@ -221,9 +221,11 @@ class MainActivity : AppCompatActivity(), SharedPreferences.OnSharedPreferenceCh
             }
 
             override fun onSelectLocationPrivacyLevel(level: LocationPrivacyLevel) {
-                LocationPrivacyStore.setPrivacyLevel(this@MainActivity, level)
-                SettingsRepository.bumpGeneration()
-                DailyWeatherCache.clear(this@MainActivity)
+                SettingsRepository.withPreferencesLock {
+                    LocationPrivacyStore.setPrivacyLevel(this@MainActivity, level)
+                    DailyWeatherCache.clear(this@MainActivity)
+                    SettingsRepository.bumpGeneration()
+                }
                 if (WeatherWidgetConsumerRegistry.isWeatherActive(this@MainActivity)) {
                     triggerImmediateWeatherRefresh("privacy_level_changed")
                 }

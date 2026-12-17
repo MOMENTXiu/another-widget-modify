@@ -115,7 +115,11 @@ object LocationHelper {
         if (level == LocationPrivacyLevel.CITY_ONLY) {
             val storedRegion = WeatherRegionStore.load()
             val officialCenter = storedRegion?.let {
-                LocationPrivacyStore.getOfficialCityCenter(context, it.id)
+                LocationPrivacyStore.getOfficialCityCenter(
+                    context = context,
+                    expectedRegionId = it.id,
+                    expectedCellId = locked?.cellId.orEmpty()
+                )
             }
             if (storedRegion != null && officialCenter != null) {
                 return LocationPrivacyEngine.cityCenterLocation(

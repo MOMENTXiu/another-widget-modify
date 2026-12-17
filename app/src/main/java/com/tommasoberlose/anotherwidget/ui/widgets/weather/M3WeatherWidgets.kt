@@ -23,6 +23,7 @@ import com.tommasoberlose.anotherwidget.global.Actions
 import com.tommasoberlose.anotherwidget.global.Preferences
 import com.tommasoberlose.anotherwidget.helpers.DebugLog
 import com.tommasoberlose.anotherwidget.helpers.DebugLogger
+import com.tommasoberlose.anotherwidget.helpers.LocationHelper
 import com.tommasoberlose.anotherwidget.helpers.WeatherCache
 import com.tommasoberlose.anotherwidget.helpers.WeatherHelper
 import com.tommasoberlose.anotherwidget.receivers.LocationChangeReceiver
@@ -52,9 +53,13 @@ abstract class BaseM3WeatherWidgetProvider(
         WeatherReceiver.setUpdates(context)
         LocationChangeReceiver.setUpdates(context)
 
-        val needsHourly = WeatherCache.load() == null
+        val activeQuery = LocationHelper.resolveStoredQueryLocation(context)
+        val cachedHourly = WeatherCache.load()
+        val needsHourly = cachedHourly == null ||
+            !WeatherCache.isFresh(cachedHourly) ||
+            (activeQuery != null && cachedHourly.normalizedRegionCacheKey != activeQuery.cacheKey)
         val needsDaily = (kind == M3WeatherWidgetKind.COMPACT || kind == M3WeatherWidgetKind.EXTENDED) &&
-            DailyWeatherCache.load(context) == null
+            !DailyWeatherCache.isFresh(DailyWeatherCache.load(context), activeQuery?.cacheKey.orEmpty())
 
         if (needsHourly || needsDaily) {
             if (Preferences.customLocationAdd.isNotBlank()) {
@@ -69,11 +74,7 @@ abstract class BaseM3WeatherWidgetProvider(
         super.onDisabled(context)
         Kotpref.init(context)
         DebugLogger.d("M3WeatherWidgets", "onDisabled kind=${kind.storageKey}")
-        val manager = AppWidgetManager.getInstance(context)
-        val hasLegacy = manager.getAppWidgetIds(ComponentName(context, MainWidget::class.java)).isNotEmpty() ||
-            manager.getAppWidgetIds(ComponentName(context, WideWidget::class.java)).isNotEmpty()
-        val hasM3 = WeatherWidgetConsumerRegistry.hasActiveM3WeatherWidgets(context)
-        if (!hasLegacy && !hasM3) {
+        if (!WeatherWidgetConsumerRegistry.hasAnyWeatherConsumer(context)) {
             WeatherReceiver.removeUpdates(context)
             LocationChangeReceiver.removeUpdates(context)
             LocationCheckWorker.cancel(context)
@@ -403,9 +404,9 @@ abstract class BaseM3WeatherWidgetProvider(
         }
 
         private fun buildRefreshIntent(context: Context, appWidgetId: Int): PendingIntent {
-            // I05: Weather-only refresh intent so tapping Extended widget refresh does not trigger global calendar/media sync.
+            // I05 + R2-I08: Dedicated weather-only manual refresh forcing fresh hourly & daily fetch without calendar/media side effects.
             val refreshIntent = Intent(context, WeatherReceiver::class.java).apply {
-                action = Actions.ACTION_WEATHER_UPDATE
+                action = Actions.ACTION_WEATHER_MANUAL_REFRESH
             }
             return PendingIntent.getBroadcast(
                 context,

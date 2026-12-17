@@ -370,8 +370,9 @@ class LocationService : Service() {
 
             val stored = WeatherRegionStore.load()
             val existingForecast = WeatherCache.load()
+            val originCellId = queryLocation.cellId
             val officialCityCenter = if (privacyLevel == LocationPrivacyLevel.CITY_ONLY && stored != null) {
-                LocationPrivacyStore.getOfficialCityCenter(context, stored.id)
+                LocationPrivacyStore.getOfficialCityCenter(context, stored.id, expectedCellId = originCellId)
             } else {
                 null
             }
@@ -434,9 +435,15 @@ class LocationService : Service() {
             }
 
             // City Only mode adopts QWeather's official city center coordinates when GeoAPI succeeds;
-            // if GeoAPI fails, strictly stay on the >=10 km quantized cell (never raw GPS).
+            // if GeoAPI fails, invalidate any stale City A anchor/labels and stay on the >=10 km quantized cell (R2-I01).
             if (resolved != null && resolved.cityLat != null && resolved.cityLon != null) {
-                LocationPrivacyStore.saveOfficialCityCenter(context, resolved.id, resolved.cityLat, resolved.cityLon)
+                LocationPrivacyStore.saveOfficialCityCenter(
+                    context = context,
+                    regionId = resolved.id,
+                    originCellId = originCellId,
+                    cityLat = resolved.cityLat,
+                    cityLon = resolved.cityLon
+                )
                 if (privacyLevel == LocationPrivacyLevel.CITY_ONLY) {
                     queryLocation = LocationPrivacyEngine.cityCenterLocation(
                         cityId = resolved.id,
@@ -444,6 +451,9 @@ class LocationService : Service() {
                         cityLongitude = resolved.cityLon
                     )
                 }
+            } else if (resolved == null) {
+                LocationPrivacyStore.clearOfficialCityCenter(context)
+                LocationPrivacyStore.clearDisplayLabels(context)
             }
 
             val outcome = LocationChangePolicy.compareRegions(stored?.id ?: "", newRegionId)

@@ -11,7 +11,9 @@ data class PrivacySettingsSnapshot(
     val displayPrecision: LocationDisplayPrecision = LocationDisplayPrecision.DEFAULT,
     val lockedCellId: String = "",
     val cityLabel: String = "",
-    val approximateLabel: String = ""
+    val approximateLabel: String = "",
+    val manualLocality: String = "",
+    val manualAdminArea: String = ""
 )
 
 /**
@@ -34,7 +36,10 @@ object LocationPrivacyStore {
     private const val KEY_LOCKED_CELL_LEVEL = "locked_cell_level"
     private const val KEY_CITY_LABEL = "city_label"
     private const val KEY_APPROXIMATE_LABEL = "approximate_label"
+    private const val KEY_MANUAL_LOCALITY = "manual_locality"
+    private const val KEY_MANUAL_ADMIN_AREA = "manual_admin_area"
     private const val KEY_OFFICIAL_CITY_ID = "official_city_id"
+    private const val KEY_OFFICIAL_CITY_CELL_ID = "official_city_cell_id"
     private const val KEY_OFFICIAL_CITY_LAT = "official_city_lat"
     private const val KEY_OFFICIAL_CITY_LON = "official_city_lon"
 
@@ -63,7 +68,9 @@ object LocationPrivacyStore {
             displayPrecision = LocationDisplayPrecision.fromStorageKey(sp.getString(KEY_DISPLAY_PRECISION, null)),
             lockedCellId = sp.getString(KEY_LOCKED_CELL_ID, "").orEmpty(),
             cityLabel = sp.getString(KEY_CITY_LABEL, "").orEmpty(),
-            approximateLabel = sp.getString(KEY_APPROXIMATE_LABEL, "").orEmpty()
+            approximateLabel = sp.getString(KEY_APPROXIMATE_LABEL, "").orEmpty(),
+            manualLocality = sp.getString(KEY_MANUAL_LOCALITY, "").orEmpty(),
+            manualAdminArea = sp.getString(KEY_MANUAL_ADMIN_AREA, "").orEmpty()
         )
     }
 
@@ -84,6 +91,7 @@ object LocationPrivacyStore {
                     .remove(KEY_LOCKED_CELL_LON)
                     .remove(KEY_LOCKED_CELL_LEVEL)
                     .remove(KEY_OFFICIAL_CITY_ID)
+                    .remove(KEY_OFFICIAL_CITY_CELL_ID)
                     .remove(KEY_OFFICIAL_CITY_LAT)
                     .remove(KEY_OFFICIAL_CITY_LON)
             }
@@ -164,11 +172,38 @@ object LocationPrivacyStore {
 
     fun getInMemoryPreciseDisplayLabel(): String = inMemoryPreciseDisplayLabel
 
-    fun saveOfficialCityCenter(context: Context, regionId: String, cityLat: Double, cityLon: Double) {
+    fun saveManualStructuredLabels(context: Context, locality: String, adminArea: String) {
+        synchronized(lock) {
+            prefs(context).edit()
+                .putString(KEY_MANUAL_LOCALITY, locality.trim())
+                .putString(KEY_MANUAL_ADMIN_AREA, adminArea.trim())
+                .commit()
+        }
+        _state.value = readSnapshot(context)
+    }
+
+    fun clearManualStructuredLabels(context: Context) {
+        synchronized(lock) {
+            prefs(context).edit()
+                .remove(KEY_MANUAL_LOCALITY)
+                .remove(KEY_MANUAL_ADMIN_AREA)
+                .commit()
+        }
+        _state.value = readSnapshot(context)
+    }
+
+    fun saveOfficialCityCenter(
+        context: Context,
+        regionId: String,
+        originCellId: String,
+        cityLat: Double,
+        cityLon: Double
+    ) {
         if (regionId.isBlank()) return
         synchronized(lock) {
             prefs(context).edit()
                 .putString(KEY_OFFICIAL_CITY_ID, regionId)
+                .putString(KEY_OFFICIAL_CITY_CELL_ID, originCellId)
                 .putString(KEY_OFFICIAL_CITY_LAT, cityLat.toString())
                 .putString(KEY_OFFICIAL_CITY_LON, cityLon.toString())
                 .commit()
@@ -177,21 +212,28 @@ object LocationPrivacyStore {
 
     /**
      * Returns verified official QWeather city center coordinates ONLY if they were recorded
-     * from a GeoAPI lookup for [expectedRegionId] (B02 — never trusts legacy raw GPS anchors).
+     * from a GeoAPI lookup for [expectedRegionId] AND (when supplied) [expectedCellId] (B02 / R2-I01).
      */
-    fun getOfficialCityCenter(context: Context, expectedRegionId: String): Pair<Double, Double>? = synchronized(lock) {
+    fun getOfficialCityCenter(
+        context: Context,
+        expectedRegionId: String,
+        expectedCellId: String = ""
+    ): Pair<Double, Double>? = synchronized(lock) {
         if (expectedRegionId.isBlank()) return@synchronized null
         val sp = prefs(context)
         val storedId = sp.getString(KEY_OFFICIAL_CITY_ID, "").orEmpty()
+        val storedCellId = sp.getString(KEY_OFFICIAL_CITY_CELL_ID, "").orEmpty()
         val lat = sp.getString(KEY_OFFICIAL_CITY_LAT, "")?.toDoubleOrNull()
         val lon = sp.getString(KEY_OFFICIAL_CITY_LON, "")?.toDoubleOrNull()
-        if (storedId == expectedRegionId && lat != null && lon != null) lat to lon else null
+        val cellMatches = expectedCellId.isBlank() || storedCellId == expectedCellId
+        if (storedId == expectedRegionId && cellMatches && lat != null && lon != null) lat to lon else null
     }
 
     fun clearOfficialCityCenter(context: Context) {
         synchronized(lock) {
             prefs(context).edit()
                 .remove(KEY_OFFICIAL_CITY_ID)
+                .remove(KEY_OFFICIAL_CITY_CELL_ID)
                 .remove(KEY_OFFICIAL_CITY_LAT)
                 .remove(KEY_OFFICIAL_CITY_LON)
                 .commit()

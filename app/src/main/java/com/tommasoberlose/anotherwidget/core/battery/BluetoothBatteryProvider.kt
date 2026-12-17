@@ -115,8 +115,7 @@ object BluetoothBatteryProvider {
             enumerateConnectedDevices(
                 context = appContext,
                 btManager = btManager,
-                adapter = adapter,
-                allowBlockingProxyLookup = allowBoundedBleFallback
+                adapter = adapter
             )
         } catch (_: SecurityException) {
             clearCachedPeripherals()
@@ -209,8 +208,7 @@ object BluetoothBatteryProvider {
     private fun enumerateConnectedDevices(
         context: Context,
         btManager: BluetoothManager,
-        adapter: android.bluetooth.BluetoothAdapter,
-        allowBlockingProxyLookup: Boolean
+        adapter: android.bluetooth.BluetoothAdapter
     ): List<BluetoothDevice> {
         val byAddress = LinkedHashMap<String, BluetoothDevice>()
 
@@ -235,10 +233,10 @@ object BluetoothBatteryProvider {
         }
 
         // 3. Profile proxies fallback (HEADSET, A2DP, LE_AUDIO, HEARING_AID).
-        // CRITICAL: getProfileProxy delivers callbacks on the main Looper, so NEVER await on the
-        // main thread (would deadlock & trigger ANR). Only run on background IO threads.
+        // Decoupled from allowBoundedBleFallback (R2-I12) so API 36.0 Classic headsets stay visible
+        // on ordinary background refreshes while still never blocking the main Looper.
         val isMainThread = Looper.myLooper() == Looper.getMainLooper()
-        if (!allowBlockingProxyLookup || isMainThread) {
+        if (isMainThread) {
             return synchronized(byAddress) { byAddress.values.toList() }
         }
 

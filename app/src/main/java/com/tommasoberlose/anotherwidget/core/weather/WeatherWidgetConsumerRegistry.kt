@@ -54,6 +54,24 @@ object WeatherWidgetConsumerRegistry {
         Preferences.showWeather || hasActiveM3WeatherWidgets(context)
 
     /**
+     * True when at least one placed widget actually consumes weather data (either a legacy
+     * Main/Wide widget with `Preferences.showWeather == true`, or any M3 weather widget) (R2-I10).
+     */
+    fun hasAnyWeatherConsumer(context: Context): Boolean {
+        if (hasActiveM3WeatherWidgets(context)) return true
+        if (!Preferences.showWeather) return false
+        val appContext = context.applicationContext
+        val manager = AppWidgetManager.getInstance(appContext)
+        val hasMain = runCatching {
+            manager.getAppWidgetIds(ComponentName(appContext, "com.tommasoberlose.anotherwidget.ui.widgets.MainWidget")).isNotEmpty()
+        }.getOrDefault(false)
+        val hasWide = runCatching {
+            manager.getAppWidgetIds(ComponentName(appContext, "com.tommasoberlose.anotherwidget.ui.widgets.WideWidget")).isNotEmpty()
+        }.getOrDefault(false)
+        return hasMain || hasWide
+    }
+
+    /**
      * Daily API (`weather/v1/daily`) is only requested when an active widget actually consumes
      * daily H/L data (`WeatherCompactWidget` or `WeatherExtendedWidget`).
      */

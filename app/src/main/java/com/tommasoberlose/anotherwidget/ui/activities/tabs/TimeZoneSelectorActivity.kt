@@ -57,9 +57,11 @@ class TimeZoneSelectorActivity : AppCompatActivity() {
                 injector
                     .text(R.id.text, getString(R.string.no_time_zone_label))
                     .clicked(R.id.text) {
-                        Preferences.bulk {
-                            altTimezoneId = ""
-                            altTimezoneLabel = ""
+                        com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+                            Preferences.bulk {
+                                altTimezoneId = ""
+                                altTimezoneLabel = ""
+                            }
                         }
                         MainWidget.updateWidget(this@TimeZoneSelectorActivity, "settings_changed")
                         setResult(Activity.RESULT_OK)
@@ -77,12 +79,14 @@ class TimeZoneSelectorActivity : AppCompatActivity() {
                         val id = networkApi.getTimeZone(item.latitude.toString(), item.longitude.toString())
 
                         if (id != null) {
-                            Preferences.bulk {
-                                altTimezoneId = id
-                                altTimezoneLabel = try {
-                                    item.locality
-                                } catch (ex: Exception) {
-                                    item.getAddressLine(0)
+                            com.tommasoberlose.anotherwidget.core.state.SettingsRepository.withPreferencesLock {
+                                Preferences.bulk {
+                                    altTimezoneId = id
+                                    altTimezoneLabel = try {
+                                        item.locality
+                                    } catch (ex: Exception) {
+                                        item.getAddressLine(0)
+                                    }
                                 }
                             }
                             MainWidget.updateWidget(this@TimeZoneSelectorActivity, "settings_changed")

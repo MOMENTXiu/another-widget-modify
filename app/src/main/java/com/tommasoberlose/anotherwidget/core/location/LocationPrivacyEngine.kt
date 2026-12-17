@@ -82,8 +82,8 @@ data class WeatherQueryLocation(
     /** Stable cache key isolating weather caches per privacy level and quantized region. */
     val cacheKey: String get() = "${privacyLevel.storageKey}:$cellId"
 
-    /** Safe log representation containing zero raw or precise coordinates. */
-    fun safeLogSummary(): String = "level=${privacyLevel.storageKey} cell=$cellId manual=$isManual"
+    /** Safe log representation containing zero raw coordinates, cell IDs, or addresses (R2-B02). */
+    fun safeLogSummary(): String = "level=${privacyLevel.storageKey} manual=$isManual"
 }
 
 /**
@@ -238,20 +238,19 @@ object LocationPrivacyEngine {
 
     /**
      * Wraps a user-selected manual city coordinate without requiring device location permissions.
+     * Cache identity is derived strictly from canonical rounded coordinates (R2-I07, R2-B02) so
+     * non-Latin city names never collide and raw street addresses never enter cache keys or logs.
      */
-    fun manualLocation(latitude: Double, longitude: Double, labelKey: String = ""): WeatherQueryLocation {
+    fun manualLocation(
+        latitude: Double,
+        longitude: Double,
+        @Suppress("UNUSED_PARAMETER") labelKey: String = ""
+    ): WeatherQueryLocation {
         val safeLat = latitude.coerceIn(-90.0, 90.0)
         val safeLon = normalizeLongitude(longitude)
-        val normalizedLabel = labelKey.trim().lowercase().replace(Regex("[^a-z0-9\\u4e00-\\u9fff_-]"), "_")
-            .take(32)
-        val cellId = if (normalizedLabel.isNotEmpty()) {
-            "manual:$normalizedLabel"
-        } else {
-            // Coarse identifier for cache key without leaking high-precision raw string.
-            val latBucket = round(safeLat * 100.0).toInt()
-            val lonBucket = round(safeLon * 100.0).toInt()
-            "manual:$latBucket:$lonBucket"
-        }
+        val latBucket = round(safeLat * 100.0).toInt()
+        val lonBucket = round(safeLon * 100.0).toInt()
+        val cellId = "manual:v2:$latBucket:$lonBucket"
         return WeatherQueryLocation(
             latitude = safeLat,
             longitude = safeLon,
